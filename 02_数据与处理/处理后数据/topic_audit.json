@@ -1,0 +1,30 @@
+{
+  "candidates": [
+    {
+      "k": 8,
+      "error": 104.7447290190275,
+      "mean_best_jaccard": 1.0,
+      "mean_within_overlap": 0.004658385093167702,
+      "training_rows": 11799
+    },
+    {
+      "k": 12,
+      "error": 104.20322796674381,
+      "mean_best_jaccard": 1.0,
+      "mean_within_overlap": 0.0013175230566534915,
+      "training_rows": 11799
+    },
+    {
+      "k": 16,
+      "error": 103.73357397433178,
+      "mean_best_jaccard": 0.9461538461538461,
+      "mean_within_overlap": 0.0018115942028985507,
+      "training_rows": 11799
+    }
+  ],
+  "selected": 12,
+  "training_size": 11799,
+  "sampling": "per community/month/domain cap 220; community/month cap 1800; content deduplicated",
+  "cleaning": "repeated publisher sentences removed, boilerplate patterns removed, 14000-character cap",
+  "threshold": 0.18
+}

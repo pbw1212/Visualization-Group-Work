@@ -1,0 +1,36 @@
+{
+  "reply_api_cases": 104,
+  "word_api_cases": 72,
+  "invalid_conditions": 5,
+  "browser": [
+    "1366×768：文本、回复、方向与用户联动，固定词前后对照，事件前后独立面板、阈值、空样本、未归类、重置和网址恢复通过；16 组边界版面无横向溢出",
+    "1440×900：文本、回复、方向与用户联动，固定词前后对照，事件前后独立面板、阈值、空样本、未归类、重置和网址恢复通过；16 组边界版面无横向溢出"
+  ],
+  "term": {
+    "before": [
+      3,
+      51
+    ],
+    "after": [
+      3,
+      4
+    ],
+    "rate_before": 83.5,
+    "rate_after": 17.2
+  },
+  "election_cross": {
+    "Liberal": "9/18",
+    "Conservative": "0/122",
+    "top_pair_replies": 6
+  },
+  "capitol_cross": {
+    "Liberal": "10/72",
+    "Conservative": "0/234"
+  },
+  "small_denominator": {
+    "topic": 9,
+    "before": "3/3",
+    "after": "0/0",
+    "thread": "T-4d441124af569f"
+  }
+}

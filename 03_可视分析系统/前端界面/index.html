@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Reddit Review</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer src="/assets/app.js"></script>
+</head>
+<body data-active-panel="overview">
+  <div class="edition-frame" aria-hidden="true"></div>
+
+  <div class="page">
+    <!-- ─── 1. BROADSHEET MASTHEAD ─── -->
+    <header class="masthead">
+      <div class="masthead-utility">
+        <div class="edition-meta">
+          <time id="edition-date" datetime="2020-11-03">2020 年 11 月 3 日　星期二</time>
+          <span class="meta-sep" aria-hidden="true">/</span>
+          <span>美国东部时间</span>
+        </div>
+        <div class="utilities">
+          <button id="data-help" class="util-btn" type="button">数据说明</button>
+          <button id="undo" class="util-btn" type="button" disabled>撤销</button>
+          <button id="reset" class="util-btn" type="button" disabled>重置</button>
+          <button id="copy-link" class="util-btn" type="button">复制链接</button>
+        </div>
+      </div>
+
+      <div class="masthead-center">
+        <div class="nameplate" aria-label="The Reddit Review">
+          <span class="nameplate-en" lang="en">The Reddit Review</span>
+        </div>
+      </div>
+
+      <div class="double-rule" aria-hidden="true"></div>
+
+      <div class="edition-nav">
+        <nav class="events" aria-label="切换研究事件">
+          <button class="event active" data-event="election" type="button" aria-pressed="true">
+            <span>2020 美国大选</span><small>11.03</small>
+          </button>
+          <button class="event" data-event="capitol" type="button" aria-pressed="false">
+            <span>2021 国会大厦事件</span><small>01.06</small>
+          </button>
+        </nav>
+
+        <nav class="analysis-tabs" aria-label="切换分析板块">
+          <button data-panel="overview" class="active" type="button" aria-pressed="true"><i lang="en">01</i>讨论概览</button>
+          <button data-panel="phase" type="button" aria-pressed="false"><i lang="en">02</i>事件前后变化</button>
+          <button data-panel="words" type="button" aria-pressed="false"><i lang="en">03</i>同题用词与情绪</button>
+          <button data-panel="replies" type="button" aria-pressed="false"><i lang="en">04</i>跨派别回复</button>
+        </nav>
+      </div>
+
+      <div class="findings-bar" role="navigation" aria-label="核心发现直达">
+        <span class="findings-label">核心发现</span>
+        <button class="finding-btn" data-finding="spike" type="button">① 大选日单帖占 72.9%</button>
+        <button class="finding-btn" data-finding="agenda" type="button">② 国会后科技治理跃升</button>
+        <button class="finding-btn" data-finding="term" type="button">③ term 词频虚高 92%</button>
+        <button class="finding-btn" data-finding="dyad" type="button">④ 跨派回复 6/9 来自同一对</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ─── 2. ASYMMETRIC FRONT-PAGE LEAD & HERO METRIC CALLOUT ─── -->
+      <section class="lead-deck" aria-live="polite">
+        <div class="lead-copy">
+          <div class="kicker" id="lead-kicker">2020 U.S. ELECTION · 2020.11.03</div>
+          <h1 id="headline">大选当天保守派 72.9% 的评论，几乎全挤在同一篇帖子里</h1>
+          <p class="standfirst" id="standfirst">2020 年 11 月 3 日，保守派社区抽样共 579 条评论，其中 422 条集中在一篇讨论选举人团的帖子下。</p>
+          <div id="active-filters" class="active-filters" aria-label="当前已选筛选条件" hidden></div>
+        </div>
+
+        <aside class="lead-callout" aria-label="核心观察数据">
+          <div class="callout-meta">
+            <span id="selected-date">美国大选投票日</span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span id="scope-note">全部新闻话题</span>
+          </div>
+          <div class="callout-figure" id="lead-figure">72.9%</div>
+          <p class="callout-caption" id="lead-figure-note">最热单帖占当日保守派全部评论（422 / 579 条）</p>
+        </aside>
+      </section>
+
+      <!-- ─── 3. COORDINATED UPPER SPREAD (TIMELINE + CONCENTRATION) ─── -->
+      <div id="upper-views" class="spread main-views">
+        <section class="col-left timeline" aria-labelledby="timeline-heading">
+          <div class="sec-head">
+            <div class="sec-title-wrap">
+              <span class="sec-kicker" lang="en">DAILY PULSE</span>
+              <h2 id="timeline-heading">美国大选前后 15 天每天的评论数</h2>
+            </div>
+            <div class="chart-controls">
+              <div class="metrics" role="group" aria-label="切换统计口径">
+                <button data-metric="comments" class="chosen" type="button" aria-pressed="true">评论数</button>
+                <button data-metric="shares" type="button" aria-pressed="false">新闻分享帖</button>
+                <button data-metric="authors" type="button" aria-pressed="false">发言人数</button>
+              </div>
+              <span class="ctrl-sep" aria-hidden="true"></span>
+              <button id="scale-toggle" class="editorial-link" type="button" aria-pressed="false">独立刻度</button>
+            </div>
+          </div>
+
+          <div class="timeline-stage">
+            <canvas id="timeline-chart" tabindex="0" role="application" aria-label="15 天时间线，点击或拖拽选择日期范围，支持键盘左右方向键和 Shift 扩展"></canvas>
+          </div>
+
+          <div class="chart-foot">
+            <span id="timeline-note">点击或横向拖拽选日期 · 点上方看自由派，点下方看保守派</span>
+            <span class="selected-day">
+              <i aria-hidden="true"></i>
+              <span id="range-label">11 月 3 日</span>
+              <button id="all-dates" class="editorial-link" type="button">看满 15 天</button>
+            </span>
+          </div>
+        </section>
+
+        <section class="col-right concentration" aria-labelledby="concentration-heading">
+          <div class="sec-head">
+            <div class="sec-title-wrap">
+              <span class="sec-kicker" lang="en">CONCENTRATION</span>
+              <h2 id="concentration-heading">单帖评论占比</h2>
+            </div>
+            <div class="side-switch" role="group" aria-label="切换查看哪个社区">
+              <button data-side="Conservative" class="side-btn conservative active" type="button" aria-pressed="true"><i aria-hidden="true"></i>保守派</button>
+              <button data-side="Liberal" class="side-btn liberal" type="button" aria-pressed="false"><i aria-hidden="true"></i>自由派</button>
+            </div>
+          </div>
+
+          <div class="hero-stat-row">
+            <div class="hero-count">
+              <strong id="comment-total">579</strong>
+              <span>条评论</span>
+              <em id="removed-delta" class="delta-note" hidden></em>
+            </div>
+            <div class="hero-subcounts">
+              <span><b id="thread-total">12</b> 篇帖</span>
+              <span><b id="author-total">280</b> 人发言</span>
+            </div>
+          </div>
+
+          <!-- Unboxed Precision Proportional Composition Strip -->
+          <div class="conc-ribbon-wrap">
+            <div id="groups-strip" class="groups-strip" role="group" aria-label="按帖子划分的评论占比条，点击色段可查看对应帖子"></div>
+          </div>
+
+          <!-- Ranked Real-Headline Thread Mini-Ledger -->
+          <div id="thread-ledger" class="thread-ledger" aria-label="评论最多的帖子排行"></div>
+
+          <!-- Unboxed Editorial Focal Post Dossier -->
+          <article class="focal-post" id="lead-post">
+            <div class="focal-meta">
+              <span id="lead-post-status" class="focal-badge">最热帖</span>
+              <span class="meta-sep" aria-hidden="true">/</span>
+              <span id="hot-topic" class="focal-topic">选举与计票</span>
+              <span id="lead-post-origin" class="focal-origin"></span>
+            </div>
+            <button id="lead-post-title" class="focal-title" type="button"></button>
+            <p id="lead-post-cn" class="focal-cn" hidden></p>
+            <div class="focal-actions">
+              <div class="focal-cta-group">
+                <button id="toggle" class="primary-cta" type="button">移掉此帖对照 →</button>
+                <button id="restore-excluded" class="editorial-link" type="button" hidden>恢复全部</button>
+              </div>
+              <button id="show-posts" class="editorial-link" type="button">全部帖子</button>
+            </div>
+          </article>
+        </section>
+      </div>
+
+      <!-- ─── 4A. LOWER DESK 01: OVERVIEW (TOPICS + REAL VOICES) ─── -->
+      <div id="overview-panel" class="spread lower-views">
+        <section class="col-left topics" aria-labelledby="topics-heading">
+          <div class="sec-head">
+            <div class="sec-title-wrap">
+              <span class="sec-kicker" lang="en">NEWS AGENDA</span>
+              <h2 id="topics-heading">新闻话题分布</h2>
+            </div>
+            <div class="head-links">
+              <button id="all-topics" class="editorial-link" type="button">全部话题</button>
+              <button id="phase-compare" class="editorial-link" type="button">事件前后变化 →</button>
+            </div>
+          </div>
+
+          <div class="topic-table" role="table" aria-label="各新闻话题的评论条数对比，两列共用同一横轴刻度">
+            <div role="row" class="topic-header">
+              <span role="columnheader">话题</span>
+              <span role="columnheader" class="side-head"><span><i class="legend-dot liberal" aria-hidden="true"></i>自由派 r/Liberal</span><b id="liberal-sample">5 条</b></span>
+              <span role="columnheader" class="side-head"><span><i class="legend-dot conservative" aria-hidden="true"></i>保守派 r/Conservative</span><b id="conservative-sample">579 条</b></span>
+            </div>
+            <div id="topic-rows" role="rowgroup"></div>
+          </div>
+          <div class="chart-foot">
+            <span id="topic-note">点击话题筛选 · 两列同尺度</span>
+          </div>
+        </section>
+
+        <section class="col-right context" aria-labelledby="context-heading">
+          <div class="sec-head">
+            <div class="sec-title-wrap">
+              <span class="sec-kicker" lang="en">IN THEIR OWN WORDS</span>
+              <h2 id="context-heading">评论原句</h2>
+            </div>
+            <button id="more-comments" class="editorial-link" type="button">更多原句 →</button>
+          </div>
+          <p class="panel-note" id="context-note" hidden></p>
+          <div class="quotes">
+            <article class="quote liberal">
+              <div class="quote-source">
+                <i class="legend-dot liberal" aria-hidden="true"></i>
+                <b>自由派 r/Liberal</b>
+                <span id="liberal-topic"></span>
+                <span id="liberal-tone" class="tone-meta" hidden></span>
+              </div>
+              <blockquote id="liberal-excerpt"></blockquote>
+            </article>
+            <article class="quote conservative">
+              <div class="quote-source">
+                <i class="legend-dot conservative" aria-hidden="true"></i>
+                <b>保守派 r/Conservative</b>
+                <span id="conservative-topic"></span>
+                <span id="conservative-tone" class="tone-meta" hidden></span>
+              </div>
+              <blockquote id="conservative-excerpt"></blockquote>
+            </article>
+          </div>
+        </section>
+      </div>
+
+      <!-- ─── 4B. LOWER DESK 02: BEFORE VS AFTER AGENDA SHIFT ─── -->
+      <section id="phase-panel" class="full-desk" hidden aria-labelledby="phase-heading">
+        <div class="sec-head phase-head">
+          <div class="sec-title-wrap">
+            <span class="sec-kicker" lang="en">BEFORE &amp; AFTER</span>
+            <h2 id="phase-heading">事件前后 7 天，新闻话题怎么变了</h2>
+          </div>
+          <div class="phase-actions">
+            <button id="phase-symmetric-toggle" class="outline-cta" type="button" hidden>去掉缺失日期再比（前后各 6 天）</button>
+          </div>
+        </div>
+        <div id="phase-notice" class="editorial-notice" hidden></div>
+        <div id="phase-grid" class="phase-grid"></div>
+        <div class="chart-foot">
+          <span>事件日不计入 · 按变动幅度降序 · 点击话题返回全窗口细查</span>
+          <span>分享帖取自全库，评论为匹配样本</span>
+        </div>
+      </section>
+
+      <!-- ─── 4C. LOWER DESK 03: LEXICON & TONE ─── -->
+      <section id="words-panel" class="analysis-desk" hidden aria-labelledby="words-title">
+        <div class="topic-strip-bar">
+          <span class="strip-label">话题</span>
+          <div id="words-topic-strip" class="topic-pills" role="group" aria-label="话题快速筛选"></div>
+          <button id="words-all-topics" class="editorial-link" type="button">全部话题</button>
+        </div>
+
+        <div class="spread words-spread">
+          <div class="col-left word-main">
+            <div class="sec-head">
+              <div class="sec-title-wrap">
+                <span class="sec-kicker" lang="en">SENTIMENT &amp; DISTINCTIVE WORDS</span>
+                <h2 id="words-title">情绪与高频差异词</h2>
+              </div>
+              <form id="word-search" class="word-search">
+                <label for="word-input" class="sr-only">查找英文词或短语</label>
+                <input id="word-input" placeholder="查英文词，如 term" maxlength="80" autocomplete="off">
+                <button class="search-btn" type="submit">查找</button>
+                <button type="button" id="clear-word" class="editorial-link" disabled>清除</button>
+              </form>
+            </div>
+
+            <div class="sub-block">
+              <div class="sub-head">
+                <h3>情绪分布</h3>
+                <div class="small-switch">
+                  <button id="emotion-scope" class="editorial-link" type="button">该话题全部评论</button>
+                  <span class="dim">VADER · 点击筛选</span>
+                </div>
+              </div>
+              <div id="emotion-rows"></div>
+              <div id="emotion-legend" class="emotion-legend"></div>
+            </div>
+
+            <div class="sub-block word-block">
+              <div class="sub-head">
+                <div class="word-mode-head">
+                  <h3>差异高频对比</h3>
+                  <div class="mode-switch" role="group" aria-label="切换单词或政治短语">
+                    <button class="mode-btn active" data-term-mode="words" type="button" aria-pressed="true">单词</button>
+                    <button class="mode-btn" data-term-mode="phrases" type="button" aria-pressed="false">政治短语</button>
+                  </div>
+                </div>
+                <span class="dim">每千条评论 · <i class="legend-dot liberal" aria-hidden="true"></i> 自由派　<i class="legend-dot conservative" aria-hidden="true"></i> 保守派</span>
+              </div>
+              <div class="word-head">
+                <span id="word-col-label">词</span>
+                <div id="word-axis" class="word-axis"></div>
+                <span>自由派</span>
+                <span>保守派</span>
+              </div>
+              <div id="word-rows"></div>
+              <p id="word-foot" class="panel-note foot-note"></p>
+            </div>
+          </div>
+
+          <aside class="col-right word-context" aria-labelledby="word-context-title">
+            <div class="sec-head">
+              <div class="sec-title-wrap">
+                <span class="sec-kicker" lang="en">WORD IN CONTEXT</span>
+                <h2 id="word-context-title">点左侧任意词看原句</h2>
+              </div>
+              <button id="word-more" class="editorial-link" type="button">更多原句 →</button>
+            </div>
+            <div id="pinned-summary" class="pinned-summary"></div>
+            <div id="concordance-rows" class="concordance-list"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ─── 4D. LOWER DESK 04: CROSS-IDEOLOGY REPLIES & TRANSCRIPT ─── -->
+      <section id="replies-panel" class="analysis-desk" hidden aria-labelledby="replies-title">
+        <div class="topic-strip-bar">
+          <span class="strip-label">话题</span>
+          <div id="replies-topic-strip" class="topic-pills" role="group" aria-label="话题快速筛选"></div>
+          <button id="network-topics" class="editorial-link" type="button">各话题跨派占比 →</button>
+        </div>
+
+        <div class="spread replies-spread">
+          <div class="col-left network-left">
+            <div class="sec-head">
+              <div class="sec-title-wrap">
+                <span class="sec-kicker" lang="en">CROSS-TALK MATRIX</span>
+                <h2 id="replies-title">跨派直接回复</h2>
+              </div>
+              <div class="network-controls">
+                <label class="select-wrap">
+                  <span class="sr-only">立场判定门槛</span>
+                  <select id="threshold" aria-label="历史发言占比门槛">
+                    <option value="0.7">立场门槛 ≥70%</option>
+                    <option value="0.8" selected>立场门槛 ≥80%</option>
+                    <option value="0.9">立场门槛 ≥90%</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div id="network-communities" class="cross-ledger"></div>
+
+            <div class="sub-block matrix-block">
+              <div class="sub-head">
+                <h3>回复方向</h3>
+                <button id="cross-filter" class="editorial-link" type="button">只看跨派</button>
+              </div>
+              <div id="reply-matrix"></div>
+              <p id="network-coverage" class="panel-note"></p>
+            </div>
+
+            <div class="sub-block rank-block">
+              <div class="sub-head">
+                <h3 id="ranking-title">跨派互动关系图</h3>
+                <button id="clear-author" class="editorial-link" type="button" disabled>取消选人</button>
+              </div>
+              <div id="reply-network-graph" class="network-graph" aria-label="跨派别用户直接回复关系图，点击节点筛选用户，点击连线查看对应对话"></div>
+              <div id="reply-terms" class="reply-terms"></div>
+            </div>
+          </div>
+
+          <div class="col-right network-dialogue">
+            <div class="sec-head">
+              <div class="sec-title-wrap">
+                <span class="sec-kicker" lang="en">DIRECT TRANSCRIPT</span>
+                <h2>直接对话实录</h2>
+              </div>
+              <div class="head-links">
+                <button id="pair-more" class="editorial-link" type="button">完整对话</button>
+                <button id="network-more" class="editorial-link" type="button">全部回复与去重</button>
+              </div>
+            </div>
+            <div id="pair-tabs" class="pair-tabs" hidden></div>
+            <div id="pair-preview"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ─── 5. BROADSHEET COLOPHON FOOTER ─── -->
+    <footer class="colophon">
+      <span><strong>数据来源</strong>　Reddit Ideology Database v2 · Arctic Shift</span>
+      <span>两社区抽样比例不同</span>
+      <span id="status" role="status">讨论概览</span>
+    </footer>
+  </div>
+
+  <!-- ─── SLIDE-OVER EDITORIAL DOSSIER DRAWER ─── -->
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <div class="drawer-header">
+      <div>
+        <span id="drawer-kicker" class="sec-kicker" lang="en">ARCHIVE DOSSIER</span>
+        <h2 id="drawer-title"></h2>
+      </div>
+      <button class="drawer-close" id="close-drawer" type="button" aria-label="关闭抽屉">关闭 ×</button>
+    </div>
+    <div id="drawer-content" class="drawer-body"></div>
+  </aside>
+
+  <div id="tooltip" role="tooltip" hidden></div>
+</body>
+</html>

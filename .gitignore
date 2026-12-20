@@ -1,0 +1,20 @@
+# Python & OS caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+
+# Raw archives, non-anonymized comment trees, and local HMAC anonymization key
+# (Per course data policy: keep raw archives and anonymization key local;
+# public repo ships anonymized processed tables sufficient to run the system.)
+02_数据与处理/原始数据与档案/
+
+# Oversized intermediate full-corpus news tables (>90 MB; only needed to retrain NMF)
+# Full reproduction scripts are included under 02_数据与处理/数据处理脚本/
+02_数据与处理/处理后数据/articles.parquet
+02_数据与处理/处理后数据/articles_topics.parquet

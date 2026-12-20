@@ -1,0 +1,133 @@
+{
+  "review": "Five high-weight representative article excerpts per component inspected by AI assistant. Topics 11 and 12 were dominated by later site recommendations and repeated publisher snippets. Assignments are conservatively mapped to unclassified. Topic 1 is broad commentary.",
+  "rejected": [
+    {
+      "id": 11,
+      "name": "laundrie / petito",
+      "words": [
+        "laundrie",
+        "petito",
+        "murdaugh",
+        "zoe kravitz",
+        "kravitz",
+        "zoe",
+        "laundrie issued",
+        "laundrie family",
+        "family laundrie",
+        "petito family",
+        "petito saying",
+        "difficult petito",
+        "saying understandably",
+        "statement gabby"
+      ],
+      "representatives": [
+        {
+          "article_id": "C-145797",
+          "date": "2020-09-12",
+          "community": "Conservative",
+          "excerpt": "Former New York City Mayor Rudy Giuliani told reporters that the recorded reading of the names of the victims of 9/11 is \"disgraceful\" and called it \"part of the movement of denial.\" (Sept. 11) Zoë Kravitz and Channing Tatum have been spotted spending time together all around New York City over the past few weeks Stars like Kendall Jenner and Zoë Kravitz dared to bare in crystals, lace, and little else as they walked the Met Gala red carpet. An attorney for Brian Laundrie issued a statement about Gabby Petito, saying, \"This is understandably an",
+          "domain": "yahoo"
+        },
+        {
+          "article_id": "C-147649",
+          "date": "2020-09-24",
+          "community": "Conservative",
+          "excerpt": "\"Blackout\" author Candace Owens and Project 21 co-chair Horace Cooper discussing growing unrest on \"The Ingraham Angle.\" Zoë Kravitz and Channing Tatum have been spotted spending time together all around New York City over the past few weeks Stars like Kendall Jenner and Zoë Kravitz dared to bare in crystals, lace, and little else as they walked the Met Gala red carpet. An attorney for Brian Laundrie issued a statement about Gabby Petito, saying, \"This is understandably an extremely difficult time for both the Petito family and the Laundrie fam",
+          "domain": "yahoo"
+        },
+        {
+          "article_id": "C-146495",
+          "date": "2020-09-16",
+          "community": "Conservative",
+          "excerpt": "Darren Beattie, Revolver News, joins ‘Tucker Carlson Tonight.’ Zoë Kravitz and Channing Tatum have been spotted spending time together all around New York City over the past few weeks Stars like Kendall Jenner and Zoë Kravitz dared to bare in crystals, lace, and little else as they walked the Met Gala red carpet. An attorney for Brian Laundrie issued a statement about Gabby Petito, saying, \"This is understandably an extremely difficult time for both the Petito family and the Laundrie family.\" Former UGA kicker Rodrigo Blankenship posts hilariou",
+          "domain": "yahoo"
+        },
+        {
+          "article_id": "C-151950",
+          "date": "2020-10-20",
+          "community": "Conservative",
+          "excerpt": "'Hillbilly Elegy' author J.D. Vance responds to suggestion on 'Tucker Carlson Tonight' Zoë Kravitz and Channing Tatum have been spotted spending time together all around New York City over the past few weeks Stars like Kendall Jenner and Zoë Kravitz dared to bare in crystals, lace, and little else as they walked the Met Gala red carpet. An attorney for Brian Laundrie issued a statement about Gabby Petito, saying, \"This is understandably an extremely difficult time for both the Petito family and the Laundrie family.\" Former UGA kicker Rodrigo Bl",
+          "domain": "yahoo"
+        },
+        {
+          "article_id": "C-149918",
+          "date": "2020-10-08",
+          "community": "Conservative",
+          "excerpt": "White House COVID advisor tells 'The Ingraham Angle' lockdowns are a 'luxury of the rich.' Zoë Kravitz and Channing Tatum have been spotted spending time together all around New York City over the past few weeks Stars like Kendall Jenner and Zoë Kravitz dared to bare in crystals, lace, and little else as they walked the Met Gala red carpet. An attorney for Brian Laundrie issued a statement about Gabby Petito, saying, \"This is understandably an extremely difficult time for both the Petito family and the Laundrie family.\" Former UGA kicker Rodrig",
+          "domain": "yahoo"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "name": "dems / cnn poll",
+      "words": [
+        "dems",
+        "cnn poll",
+        "cuts blue-states",
+        "irate glum",
+        "vulnerable dems",
+        "salt deal",
+        "deal vulnerable",
+        "poll america",
+        "threaten revolt",
+        "turns irate",
+        "unless cuts",
+        "america turns",
+        "dems threaten",
+        "revolt unless"
+      ],
+      "representatives": [
+        {
+          "article_id": "C-157697",
+          "date": "2020-11-18",
+          "community": "Conservative",
+          "excerpt": "Obama said during the interview, which aired Tuesday. “You couldn’t even see it, but it started just as I’m getting elected the importance of mainstream, the old network. Walter Cronkite, Nightly News, New York Times, Washington Post, them being sort of the curators and the gatekeepers for what’s acceptable and what’s not. TOP STORIES Republican points to 'leaked' Biden call, accuses administration of 'manipulating' Taliban intel 'No SALT, no deal': Vulnerable Dems threaten revolt unless $3.5T bill cuts blue-states taxes CNN poll: America turns",
+          "domain": "washingtontimes"
+        },
+        {
+          "article_id": "C-172484",
+          "date": "2021-02-11",
+          "community": "Conservative",
+          "excerpt": "Asked whether Mr. Biden will resort to executive action, White House press secretary Jen Psaki said Mr. Biden has yet to settle on a strategy for advancing his vision on guns. “First I will say that the president addressing gun violence in the country and putting in place additional safety measures is something that the president has a personal commitment to, and his history on this issue is evidence of that,” she said. “He has obviously taken on the NRA twice and won and he is happy and eager to do that in the future.” TOP STORIES Senate Dems ",
+          "domain": "washingtontimes"
+        },
+        {
+          "article_id": "C-166906",
+          "date": "2021-01-10",
+          "community": "Conservative",
+          "excerpt": "Joe Manchin, West Virginia Democrat, is open to adding two new states — the District of Columbia and Puerto Rico. The liberal push to add the District and Puerto Rico comes as Democrats see adding U.S. Senate seats from those jurisdictions as providing them with a firmer grasp on control of Congress. With the Senate set to be divided 50-50 and tie-breaking control belonging to Vice President-elect Kamala D. Harris, Mr. Manchin’s support could prove critical to many key issues on liberals’ wish lists, including adding states to the union. TOP ST",
+          "domain": "washingtontimes"
+        },
+        {
+          "article_id": "C-158503",
+          "date": "2020-11-23",
+          "community": "Conservative",
+          "excerpt": "Larry Hogan, a vehement anti-Trump Republican, said Sunday that the United States is starting to resemble a “banana republic” under President Trump. Mr. Hogan told CNN that he is confident that the president-elect will be sworn in on Inauguration Day in January, but that he has no confidence that Mr. Trump will do the right thing. “We were the most respected country with respect to elections, and now we’re beginning to look like we’re a banana republic,” Mr. Hogan said. “It’s time for them to stop the nonsense. It just gets more bizarre every s",
+          "domain": "washingtontimes"
+        },
+        {
+          "article_id": "C-155329",
+          "date": "2020-11-09",
+          "community": "Conservative",
+          "excerpt": "It was still far better than the early depths of the pandemic in April, May and June, when the government amassed about $2 trillion in deficits in those three months alone. But October was the worst month on record, save for those three months. TOP STORIES Republican points to 'leaked' Biden call, accuses administration of 'manipulating' Taliban intel 'No SALT, no deal': Vulnerable Dems threaten revolt unless $3.5T bill cuts blue-states taxes CNN poll: America turns irate, glum By contrast, the government saw deficits of $63 billion in July, $2",
+          "domain": "washingtontimes"
+        }
+      ]
+    }
+  ],
+  "accepted": {
+    "0": "未归类",
+    "1": "社会文化与评论",
+    "2": "国会与弹劾",
+    "3": "警务与抗议",
+    "4": "选举与计票",
+    "5": "拜登家庭争议",
+    "6": "新冠与公共卫生",
+    "7": "国际关系与外交",
+    "8": "法院与司法",
+    "9": "经济与财政",
+    "10": "科技平台与内容治理"
+  },
+  "group_review_pending": true
+}
