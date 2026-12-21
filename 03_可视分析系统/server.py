@@ -7,8 +7,9 @@ from pathlib import Path
 import re
 
 import duckdb
-from analytics import (classify, extract_bigrams, filter_comments, select_edges, word_metrics, sentiments,
-                       concordance, network_metrics, DIRECTIONS, SENTIMENTS)
+from analytics import (classify, domain_metrics, extract_bigrams, filter_comments, select_edges,
+                       word_metrics, sentiments, sentiments_daily, concordance, network_metrics,
+                       DIRECTIONS, SENTIMENTS)
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -62,6 +63,15 @@ sentiment_audit_path = DATA / "sentiment_audit.json"
 SENTIMENT_AUDIT = json.loads(sentiment_audit_path.read_text(encoding="utf-8")) if sentiment_audit_path.exists() else None
 topic_audit_path = DATA / "topic_audit.json"
 TOPIC_AUDIT = json.loads(topic_audit_path.read_text(encoding="utf-8")) if topic_audit_path.exists() else None
+topic_proj_path = DATA / "topic_projection.json"
+TOPIC_PROJECTION = json.loads(topic_proj_path.read_text(encoding="utf-8"))
+TOPIC_SPACE_META = {
+    "method": TOPIC_PROJECTION["method"],
+    "silhouette": TOPIC_PROJECTION["silhouette"],
+    "topic_terms": TOPIC_PROJECTION["topic_terms"],
+    "topic_similarity": TOPIC_PROJECTION["topic_similarity"],
+}
+THREAD_PROJECTION = TOPIC_PROJECTION["threads"]
 
 app = FastAPI(title="The Reddit Review")
 
@@ -144,6 +154,7 @@ def meta():
         "sides": SIDES,
         "sentiment_audit": SENTIMENT_AUDIT,
         "topic_audit": TOPIC_AUDIT,
+        "topic_space": TOPIC_SPACE_META,
     }
 
 
@@ -152,11 +163,13 @@ def meta():
 def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
          topic: int = -1, side="Conservative", exclude="", inspect="",
          token="", sentiment="", direction="", author="", target="", user="",
-         location="", threshold: float = .8, emotion_scope="all"):
+         location="", domain="", threshold: float = .8, emotion_scope="all"):
     if (event not in EVENTS or not -7 <= lo <= hi <= 7
             or metric not in ("comments", "weighted", "shares", "authors")
             or topic not in (-1, *TOPICS) or side not in SIDES):
         raise HTTPException(400, "筛选条件不合法")
+    if (len(domain) > 80 or (domain and not re.fullmatch(r"[a-z0-9.-]+", domain))):
+        raise HTTPException(400, "来源域名不合法")
     if (direction not in DIRECTIONS or sentiment not in ("", *SENTIMENTS) or location not in ("", *SIDES)
             or threshold not in (.7, .8, .9) or emotion_scope not in ("all", "word")
             or len(token) > 80 or (token and not re.fullmatch(r"[\w' -]+", token))):
@@ -176,15 +189,15 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
         if uid and uid not in pool:
             raise HTTPException(400, "匿名用户不属于当前事件")
 
-    has_facet = bool(token or sentiment or direction or author or target or user or location)
-    if has_facet and metric not in ("comments", "weighted"):
+    has_comment_facet = bool(token or sentiment or direction or author or target or user or location)
+    if has_comment_facet and metric not in ("comments", "weighted"):
         metric = "comments"
 
     remaining = original[~original.thread.isin(excluded_ids)] if excluded_ids else original
     original_focus = topic_filter(original, topic)
     current_focus = topic_filter(remaining, topic)
     facet = dict(token=token, sentiment=sentiment, location=location,
-                 direction=direction, author=author, target=target, user=user)
+                 direction=direction, author=author, target=target, user=user, domain=domain)
     original_hits = filter_comments(original_focus, edges, **facet)
     current_hits = filter_comments(current_focus, edges, **facet)
     original_period = original_hits[original_hits.offset.between(lo, hi)]
@@ -208,7 +221,10 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
     baseline = shares if metric == "shares" else original
     before = topic_filter(shares, topic) if metric == "shares" else original_focus
     context = before if metric == "shares" else current_focus
-    current = before if metric == "shares" else current_hits
+    if metric == "shares":
+        current = before[before.domain == domain] if domain else before
+    else:
+        current = current_hits
     contribution = None
     if inspect and metric != "shares":
         contribution = daily(current_hits[current_hits.thread == inspect], metric, set())
@@ -237,19 +253,71 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
         filter_comments(context_period, edges, token=emotion_token, **emotion_facets),
         filter_comments(before_context_period, edges, token=emotion_token, **emotion_facets)
     )
+    text_analysis["emotion_daily"] = sentiments_daily(
+        filter_comments(current_focus, edges, token=emotion_token, **emotion_facets)
+    )
     text_analysis["examples"] = {
         c: concordance(example_records, c, token) if token else samples(example_records, c)
         for c in SIDES
     }
 
-    edge_period = edges[edges.comment.isin(filter_comments(context_period, edges, token=token, sentiment=sentiment).comment)]
-    edge_topics = edges[edges.comment.isin(filter_comments(remaining[remaining.offset.between(lo, hi)], edges, token=token, sentiment=sentiment).comment)]
+    edge_period = edges[edges.comment.isin(filter_comments(context_period, edges, token=token, sentiment=sentiment, domain=domain).comment)]
+    edge_topics = edges[edges.comment.isin(filter_comments(remaining[remaining.offset.between(lo, hi)], edges, token=token, sentiment=sentiment, domain=domain).comment)]
     eligible_topics = select_edges(edge_topics, location)
     net_topics = []
     for t, name in TOPICS.items():
         er = eligible_topics[eligible_topics.topic == t]
         net_topics.append({"id": t, "name": name, "n": len(er), "cross": int(er.cross.sum()), "threads": int(er.thread.nunique())})
-    network = network_metrics(edge_period, location, direction, author, target, COMMENT_INDEX, net_topics, user=user)
+    network = network_metrics(edge_period, location, direction, author, target, COMMENT_INDEX, net_topics, user=user, threshold=threshold)
+
+    shares_period = topic_filter(shares, topic)
+    shares_period = shares_period[shares_period.offset.between(lo, hi)]
+    domains = domain_metrics(shares_period, context_period)
+
+    event_threads = THREADS[THREADS.event == event]
+    total_by_thread = original.groupby("thread").size().to_dict()
+    period_by_thread = current_period.groupby("thread").size().to_dict()
+    excluded_set = set(excluded_ids)
+    ts_points = []
+    centroid_acc = {}
+    for row in event_threads.itertuples():
+        tid = str(row.thread)
+        proj = THREAD_PROJECTION[tid]
+        t_id = int(row.topic)
+        p_cnt = int(period_by_thread.get(tid, 0))
+        c_cnt = int(total_by_thread.get(tid, 0))
+        active = p_cnt > 0
+        title = str(row.title)
+        ts_points.append({
+            "id": tid,
+            "title": title,
+            "translation": TITLE_TRANSLATIONS.get(title, ""),
+            "side": str(row.community),
+            "topic": t_id,
+            "domain": str(row.domain or ""),
+            "offset": int(row.offset),
+            "x": float(proj["x"]),
+            "y": float(proj["y"]),
+            "confidence": float(proj["confidence"]),
+            "top2": proj["top2"],
+            "comments": c_cnt,
+            "period_comments": p_cnt,
+            "excluded": tid in excluded_set,
+            "active": active,
+        })
+        if t_id > 0:
+            acc = centroid_acc.setdefault(t_id, [0.0, 0.0, 0, 0])
+            acc[0] += float(proj["x"])
+            acc[1] += float(proj["y"])
+            acc[2] += 1
+            if active:
+                acc[3] += 1
+    ts_points.sort(key=lambda p: (-p["period_comments"], -p["comments"], p["id"]))
+    ts_centroids = [
+        {"id": t_id, "name": TOPICS[t_id], "x": acc[0] / acc[2], "y": acc[1] / acc[2], "n": acc[2], "active_n": acc[3]}
+        for t_id, acc in sorted(centroid_acc.items())
+    ]
+    topic_space = {"points": ts_points, "centroids": ts_centroids}
 
     missing_days = set(range(-7, 8)) - set(shares.offset)
     symmetric_days = {day for d in missing_days if d != 0 for day in (d, -d)}
@@ -276,7 +344,7 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
                   "side": side, "exclude": exclude_norm, "inspect": inspect,
                   "token": token, "sentiment": sentiment, "direction": direction,
                   "author": author, "target": target, "user": user,
-                  "location": location, "threshold": threshold, "emotion_scope": emotion_scope},
+                  "location": location, "domain": domain, "threshold": threshold, "emotion_scope": emotion_scope},
         "event": EVENTS[event],
         "dates": [(event_date + timedelta(days=d)).isoformat() for d in range(-7, 8)],
         "timeline": {"base": daily(baseline, metric, missing), "before": daily(before, metric, missing),
@@ -290,7 +358,8 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
         "excluded_list": excluded_list, "removed_here": removed_here,
         "removed_here_list": removed_here_list, "before_total": len(original_side),
         "examples": {c: concordance(example_records, c, token) if token else samples(example_records, c) for c in SIDES},
-        "text_analysis": text_analysis, "network": network, "phase": phase_summary(set()),
+        "text_analysis": text_analysis, "network": network, "domains": domains, "topic_space": topic_space,
+        "phase": phase_summary(set()),
         "phase_symmetric": phase_summary(symmetric_days) if symmetric_days else None,
         "missing_days": sorted(missing_days),
     }

@@ -76,6 +76,7 @@
   const TOKEN_RE_G = /[a-z]{3,}(?:'[a-z]+)?/g;
   const TOKEN_RE_FULL = /^[a-z]{3,}(?:'[a-z]+)?$/;
   const VALID_TOKEN_PARAM_RE = /^[\w' -]+$/;
+  const VALID_DOMAIN_PARAM_RE = /^[a-z0-9.-]+$/;
   const VULGAR_RE = /\b(?:fuck(?:ing|ed|s)?|shit(?:ty)?|bitch|cunt|asshole)\b/i;
   const INT_RE = /^[+-]?\d+$/;
 
@@ -236,6 +237,7 @@
     const author = opts.author || "";
     const target = opts.target || "";
     const user = opts.user || "";
+    const domain = opts.domain || "";
     let permitted = null;
     if (location || direction || author || target || user) {
       const chosen = selectEdges(edges, location, direction, author, target, user);
@@ -247,6 +249,7 @@
     for (let i = 0; i < records.length; i++) {
       const r = records[i];
       if (permitted && !permitted.has(r.comment)) continue;
+      if (domain && r.domain !== domain) continue;
       if (sentiment && r.sentiment_class !== sentiment) continue;
       if (token && !matchesToken(r, token, pat)) continue;
       out.push(r);
@@ -449,6 +452,119 @@
     return result;
   }
 
+  function sentimentDailyMetrics(records) {
+    const result = {};
+    for (let si = 0; si < SIDES.length; si++) {
+      const side = SIDES[si];
+      const buckets = OFFSETS.map(() => ({ n: 0, neg: 0, neu: 0, pos: 0 }));
+      for (let i = 0; i < records.length; i++) {
+        const r = records[i];
+        if (r.community !== side) continue;
+        const b = buckets[r.offset + 7];
+        b.n += 1;
+        if (r.sentiment_class === "negative") b.neg += 1;
+        else if (r.sentiment_class === "neutral") b.neu += 1;
+        else if (r.sentiment_class === "positive") b.pos += 1;
+      }
+      result[side] = buckets;
+    }
+    return result;
+  }
+
+  function domainMetrics(sharesPeriod, commentsPeriod) {
+    const libS = new Map();
+    const conS = new Map();
+    for (let i = 0; i < sharesPeriod.length; i++) {
+      const s = sharesPeriod[i];
+      if (!s.domain) continue;
+      const target = s.community === "Liberal" ? libS : (s.community === "Conservative" ? conS : null);
+      if (target) target.set(s.domain, (target.get(s.domain) || 0) + 1);
+    }
+    const libC = new Map();
+    const conC = new Map();
+    for (let i = 0; i < commentsPeriod.length; i++) {
+      const c = commentsPeriod[i];
+      if (!c.domain) continue;
+      const target = c.community === "Liberal" ? libC : (c.community === "Conservative" ? conC : null);
+      if (target) target.set(c.domain, (target.get(c.domain) || 0) + 1);
+    }
+    const overlap = new Set();
+    const union = new Set();
+    let libTotal = 0;
+    let conTotal = 0;
+    for (const [d, n] of libS.entries()) {
+      union.add(d);
+      libTotal += n;
+      if (conS.has(d)) overlap.add(d);
+    }
+    for (const [d, n] of conS.entries()) {
+      union.add(d);
+      conTotal += n;
+    }
+    const topLib = Array.from(libS.entries())
+      .sort((a, b) => (b[1] - a[1]) || cmpStr(a[0], b[0]))
+      .slice(0, 10)
+      .map(([domain, shares]) => ({ domain, shares, comments: libC.get(domain) || 0, shared: overlap.has(domain) }));
+    const topCon = Array.from(conS.entries())
+      .sort((a, b) => (b[1] - a[1]) || cmpStr(a[0], b[0]))
+      .slice(0, 10)
+      .map(([domain, shares]) => ({ domain, shares, comments: conC.get(domain) || 0, shared: overlap.has(domain) }));
+    const allRows = Array.from(union)
+      .sort((a, b) => (((libS.get(b) || 0) + (conS.get(b) || 0)) - ((libS.get(a) || 0) + (conS.get(a) || 0))) || cmpStr(a, b))
+      .slice(0, 60)
+      .map(domain => ({ domain, Liberal: libS.get(domain) || 0, Conservative: conS.get(domain) || 0, shared: overlap.has(domain) }));
+    return {
+      Liberal: topLib,
+      Conservative: topCon,
+      all_rows: allRows,
+      stats: {
+        liberal_shares: libTotal,
+        conservative_shares: conTotal,
+        liberal_domains: libS.size,
+        conservative_domains: conS.size,
+        overlap_domains: overlap.size,
+        jaccard: union.size ? (overlap.size / union.size) : 0.0,
+      },
+    };
+  }
+
+  function buildStanceUsers(scopedAll, cross, threshold) {
+    const crossUsers = new Set();
+    for (let i = 0; i < cross.length; i++) {
+      crossUsers.add(cross[i].source);
+      crossUsers.add(cross[i].target);
+    }
+    const users = new Map();
+    for (let i = 0; i < scopedAll.length; i++) {
+      const e = scopedAll[i];
+      if (!e.selected) continue;
+      for (const role of ["source", "target"]) {
+        const grp = e[role + "_group"];
+        if (grp === "unfetched" || grp === "unsampled") continue;
+        const uid = String(e[role]);
+        let u = users.get(uid);
+        if (!u) {
+          const lVal = e[role + "_l"];
+          const cVal = e[role + "_c"];
+          const total = lVal + cVal;
+          u = {
+            id: uid,
+            l: lVal,
+            c: cVal,
+            total,
+            c_share: total > 0 ? (cVal / total) : null,
+            group: classifiedGroup(lVal, cVal, threshold, ""),
+            in_cross: crossUsers.has(uid),
+            replies: 0,
+          };
+          users.set(uid, u);
+        }
+        u.replies += 1;
+      }
+    }
+    return Array.from(users.values()).sort((a, b) => (b.total - a.total) || cmpStr(a.id, b.id));
+  }
+
   function cleanWhitespace(text) {
     return String(text).replace(/\s+/g, " ").trim();
   }
@@ -585,7 +701,7 @@
     };
   }
 
-  function networkMetrics(edges, location, direction, author, target, commentIndex, topicRows, user = "") {
+  function networkMetrics(edges, location, direction, author, target, commentIndex, topicRows, user = "", threshold = 0.8) {
     const eligible = [];
     const scoped = [];
     const scopedAll = [];
@@ -792,6 +908,7 @@
       unique_cross_directions: uniqueCrossDirs,
       unique_cross_pairs: crossPairs.size,
       topics: topicRows,
+      stance_users: buildStanceUsers(scopedAll, cross, threshold),
       reply_terms: replyTerms,
     };
   }
@@ -845,11 +962,31 @@
         topicIds.sort((a, b) => a - b);
         const topicIdSet = new Set(topicIds);
 
+        const threadIndex = new Map();
+        const threadsByEvent = new Map();
+        for (let i = 0; i < raw.threads.length; i++) {
+          const row = raw.threads[i];
+          const tObj = {
+            thread: row[0],
+            event: row[1],
+            community: row[2],
+            topic: row[3],
+            title: String(row[4]),
+            domain: String(row[5]),
+            offset: row[6],
+          };
+          threadIndex.set(row[0], tObj);
+          let tArr = threadsByEvent.get(tObj.event);
+          if (!tArr) { tArr = []; threadsByEvent.set(tObj.event, tArr); }
+          tArr.push(tObj);
+        }
+
         const commentsByEvent = new Map();
         const commentIndex = new Map();
         for (let i = 0; i < raw.comments.length; i++) {
           const row = raw.comments[i];
           const text = String(row[10]);
+          const tInfo = threadIndex.get(row[3]);
           const obj = {
             event: row[0],
             offset: row[1],
@@ -862,6 +999,7 @@
             date: String(row[8]),
             sentiment_class: String(row[9]),
             text,
+            domain: tInfo ? tInfo.domain : "",
             token_set: extractUnigramsSet(text),
             bigram_set: extractBigramsSet(text),
           };
@@ -874,23 +1012,10 @@
         const sharesByEvent = new Map();
         for (let i = 0; i < raw.shares.length; i++) {
           const row = raw.shares[i];
-          const obj = { event: row[0], offset: row[1], community: row[2], topic: row[3] };
+          const obj = { event: row[0], offset: row[1], community: row[2], topic: row[3], domain: String(row[4] || "") };
           let arr = sharesByEvent.get(obj.event);
           if (!arr) { arr = []; sharesByEvent.set(obj.event, arr); }
           arr.push(obj);
-        }
-
-        const threadIndex = new Map();
-        for (let i = 0; i < raw.threads.length; i++) {
-          const row = raw.threads[i];
-          threadIndex.set(row[0], {
-            thread: row[0],
-            event: row[1],
-            community: row[2],
-            topic: row[3],
-            title: String(row[4]),
-            domain: String(row[5]),
-          });
         }
 
         const repliesByEvent = new Map();
@@ -931,6 +1056,8 @@
           commentIndex,
           sharesByEvent,
           threadIndex,
+          threadsByEvent,
+          threadProjection: raw.topic_projection ? raw.topic_projection.threads : {},
           repliesByEvent,
         };
       });
@@ -988,6 +1115,7 @@
     const target = params.has("target") ? params.get("target") : "";
     const user = params.has("user") ? params.get("user") : "";
     const location = params.has("location") ? params.get("location") : "";
+    const domain = params.has("domain") ? params.get("domain") : "";
     const thresholdP = parseFloatParam(params, "threshold", 0.8);
     const emotionScope = params.has("emotion_scope") ? params.get("emotion_scope") : "all";
 
@@ -1007,6 +1135,10 @@
       !SIDE_SET.has(side)
     ) {
       return { status: 400, payload: { detail: "筛选条件不合法" } };
+    }
+
+    if (domain.length > 80 || (domain && !VALID_DOMAIN_PARAM_RE.test(domain))) {
+      return { status: 400, payload: { detail: "来源域名不合法" } };
     }
 
     if (
@@ -1058,15 +1190,15 @@
       return { status: 400, payload: { detail: "匿名用户不属于当前事件" } };
     }
 
-    const hasFacet = Boolean(token || sentiment || direction || author || target || user || location);
-    if (hasFacet && metric !== "comments" && metric !== "weighted") {
+    const hasCommentFacet = Boolean(token || sentiment || direction || author || target || user || location);
+    if (hasCommentFacet && metric !== "comments" && metric !== "weighted") {
       metric = "comments";
     }
 
     const remaining = excludedIds.length ? original.filter(r => !seenExclude.has(r.thread)) : original;
     const originalFocus = topicFilter(original, topic);
     const currentFocus = topicFilter(remaining, topic);
-    const facet = { token, sentiment, location, direction, author, target, user };
+    const facet = { token, sentiment, location, direction, author, target, user, domain };
 
     const originalHits = filterComments(originalFocus, edges, facet);
     const currentHits = filterComments(currentFocus, edges, facet);
@@ -1107,7 +1239,9 @@
     const baseline = metric === "shares" ? shares : original;
     const before = metric === "shares" ? topicFilter(shares, topic) : originalFocus;
     const context = metric === "shares" ? before : currentFocus;
-    const current = metric === "shares" ? before : currentHits;
+    const current = metric === "shares"
+      ? (domain ? before.filter(s => s.domain === domain) : before)
+      : currentHits;
     const contribution = (inspect && metric !== "shares")
       ? dailySeries(currentHits.filter(r => r.thread === inspect), metric, new Set())
       : null;
@@ -1143,7 +1277,7 @@
       ? currentPeriod.filter(r => r.community !== side || r.thread === inspect)
       : currentPeriod;
 
-    const wordFacets = { sentiment, location, direction, author, target, user };
+    const wordFacets = { sentiment, location, direction, author, target, user, domain };
     const wordCurrent = filterComments(contextPeriod, edges, wordFacets);
     const wordBefore = filterComments(beforeContextPeriod, edges, wordFacets);
     const textAnalysis = wordMetrics(wordCurrent, wordBefore, token);
@@ -1155,10 +1289,14 @@
       author,
       target,
       user,
+      domain,
     };
     textAnalysis.emotion = sentimentMetrics(
       filterComments(contextPeriod, edges, emotionFacets),
       filterComments(beforeContextPeriod, edges, emotionFacets)
+    );
+    textAnalysis.emotion_daily = sentimentDailyMetrics(
+      filterComments(currentFocus, edges, emotionFacets)
     );
     const exObj = {};
     for (const c of SIDES) {
@@ -1168,8 +1306,8 @@
     }
     textAnalysis.examples = exObj;
 
-    const edgeCtxComments = new Set(filterComments(contextPeriod, edges, { token, sentiment }).map(r => r.comment));
-    const edgeTopicComments = new Set(filterComments(remPeriod, edges, { token, sentiment }).map(r => r.comment));
+    const edgeCtxComments = new Set(filterComments(contextPeriod, edges, { token, sentiment, domain }).map(r => r.comment));
+    const edgeTopicComments = new Set(filterComments(remPeriod, edges, { token, sentiment, domain }).map(r => r.comment));
     const edgePeriod = edges.filter(e => edgeCtxComments.has(e.comment));
     const edgeTopics = edges.filter(e => edgeTopicComments.has(e.comment));
     const eligibleTopics = selectEdges(edgeTopics, location);
@@ -1183,7 +1321,67 @@
       }
       return { id: tid, name: ds.topics[String(tid)], n: er.length, cross: crossCnt, threads: tSet.size };
     });
-    const network = networkMetrics(edgePeriod, location, direction, author, target, ds.commentIndex, netTopics, user);
+    const network = networkMetrics(edgePeriod, location, direction, author, target, ds.commentIndex, netTopics, user, threshold);
+
+    const sharesPeriod = topicFilter(shares, topic).filter(inPeriod);
+    const domains = domainMetrics(sharesPeriod, contextPeriod);
+
+    const eventThreads = ds.threadsByEvent.get(event) || [];
+    const totalByThread = new Map();
+    for (let i = 0; i < original.length; i++) {
+      const tid = original[i].thread;
+      totalByThread.set(tid, (totalByThread.get(tid) || 0) + 1);
+    }
+    const periodByThread = new Map();
+    for (let i = 0; i < currentPeriod.length; i++) {
+      const tid = currentPeriod[i].thread;
+      periodByThread.set(tid, (periodByThread.get(tid) || 0) + 1);
+    }
+    const centroidAcc = new Map();
+    const tsPoints = eventThreads.map(row => {
+      const tid = row.thread;
+      const proj = ds.threadProjection[tid];
+      const pCnt = periodByThread.get(tid) || 0;
+      const cCnt = totalByThread.get(tid) || 0;
+      const active = pCnt > 0;
+      if (row.topic > 0) {
+        let acc = centroidAcc.get(row.topic);
+        if (!acc) { acc = [0, 0, 0, 0]; centroidAcc.set(row.topic, acc); }
+        acc[0] += proj.x;
+        acc[1] += proj.y;
+        acc[2] += 1;
+        if (active) acc[3] += 1;
+      }
+      return {
+        id: tid,
+        title: row.title,
+        translation: ds.titleTranslations[row.title] || "",
+        side: row.community,
+        topic: row.topic,
+        domain: row.domain,
+        offset: row.offset,
+        x: proj.x,
+        y: proj.y,
+        confidence: proj.confidence,
+        top2: proj.top2,
+        comments: cCnt,
+        period_comments: pCnt,
+        excluded: seenExclude.has(tid),
+        active,
+      };
+    });
+    tsPoints.sort((a, b) => (b.period_comments - a.period_comments) || (b.comments - a.comments) || cmpStr(a.id, b.id));
+    const tsCentroids = Array.from(centroidAcc.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([tid, acc]) => ({
+        id: tid,
+        name: ds.topics[String(tid)],
+        x: acc[0] / acc[2],
+        y: acc[1] / acc[2],
+        n: acc[2],
+        active_n: acc[3],
+      }));
+    const topicSpace = { points: tsPoints, centroids: tsCentroids };
 
     const symmetricDays = new Set();
     for (const d of missingDays) {
@@ -1264,7 +1462,7 @@
       payload: {
         state: {
           event, lo, hi, metric, topic, side, exclude: excludeNorm, inspect,
-          token, sentiment, direction, author, target, user, location,
+          token, sentiment, direction, author, target, user, location, domain,
           threshold, emotion_scope: emotionScope,
         },
         event: eventInfo,
@@ -1292,6 +1490,8 @@
         examples: exObj,
         text_analysis: textAnalysis,
         network,
+        domains,
+        topic_space: topicSpace,
         phase: phaseSummary(new Set()),
         phase_symmetric: symmetricDays.size ? phaseSummary(symmetricDays) : null,
         missing_days: missingDays,
@@ -1333,7 +1533,7 @@
         const keys = [
           "event", "lo", "hi", "metric", "topic", "side", "exclude", "inspect",
           "token", "sentiment", "direction", "author", "target", "user",
-          "location", "threshold", "emotion_scope",
+          "location", "domain", "threshold", "emotion_scope",
         ];
         const normKey = keys.map(k => (url.searchParams.has(k) ? k + "=" + url.searchParams.get(k) : "")).join("&");
         let cached = cacheGet(normKey);

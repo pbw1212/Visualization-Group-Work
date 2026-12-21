@@ -158,11 +158,13 @@ def select_edges(edges, location="", direction="", author="", target="", user=""
     return result
 
 
-def filter_comments(records, edges, token="", sentiment="", location="", direction="", author="", target="", user=""):
+def filter_comments(records, edges, token="", sentiment="", location="", direction="", author="", target="", user="", domain=""):
     result = records
     if location or direction or author or target or user:
         permitted = select_edges(edges, location, direction, author, target, user)
         result = result[result.comment.isin(permitted.comment)]
+    if domain:
+        result = result[result.domain == domain]
     if sentiment:
         result = result[result.sentiment_class == sentiment]
     if token:
@@ -298,7 +300,88 @@ def _funnel_stats(frame):
     }
 
 
-def network_metrics(edges, location, direction, author, target, comment_index, topic_rows, user=""):
+def sentiments_daily(records):
+    result = {}
+    for side in SIDES:
+        group = records[records.community == side]
+        rows = []
+        for d in range(-7, 8):
+            day = group[group.offset == d]
+            rows.append({
+                "n": int(len(day)),
+                "neg": int((day.sentiment_class == "negative").sum()),
+                "neu": int((day.sentiment_class == "neutral").sum()),
+                "pos": int((day.sentiment_class == "positive").sum()),
+            })
+        result[side] = rows
+    return result
+
+
+def domain_metrics(shares_period, comments_period):
+    s_clean = shares_period[shares_period.domain.fillna("").astype(str) != ""]
+    lib_s = Counter(s_clean[s_clean.community == "Liberal"].domain.astype(str))
+    con_s = Counter(s_clean[s_clean.community == "Conservative"].domain.astype(str))
+    c_clean = comments_period[comments_period.domain.fillna("").astype(str) != ""]
+    lib_c = Counter(c_clean[c_clean.community == "Liberal"].domain.astype(str))
+    con_c = Counter(c_clean[c_clean.community == "Conservative"].domain.astype(str))
+    lib_set, con_set = set(lib_s), set(con_s)
+    overlap = lib_set & con_set
+    union = lib_set | con_set
+    top_lib = [
+        {"domain": d, "shares": int(n), "comments": int(lib_c[d]), "shared": d in overlap}
+        for d, n in sorted(lib_s.items(), key=lambda kv: (-kv[1], kv[0]))[:10]
+    ]
+    top_con = [
+        {"domain": d, "shares": int(n), "comments": int(con_c[d]), "shared": d in overlap}
+        for d, n in sorted(con_s.items(), key=lambda kv: (-kv[1], kv[0]))[:10]
+    ]
+    all_rows = [
+        {"domain": d, "Liberal": int(lib_s[d]), "Conservative": int(con_s[d]), "shared": d in overlap}
+        for d in sorted(union, key=lambda k: (-(lib_s[k] + con_s[k]), k))[:60]
+    ]
+    return {
+        "Liberal": top_lib,
+        "Conservative": top_con,
+        "all_rows": all_rows,
+        "stats": {
+            "liberal_shares": int(sum(lib_s.values())),
+            "conservative_shares": int(sum(con_s.values())),
+            "liberal_domains": len(lib_set),
+            "conservative_domains": len(con_set),
+            "overlap_domains": len(overlap),
+            "jaccard": float(len(overlap) / len(union)) if union else 0.0,
+        },
+    }
+
+
+def _build_stance_users(scoped_all, cross, threshold):
+    cross_users = set(cross["source"].astype(str)) | set(cross["target"].astype(str))
+    users = {}
+    for row in scoped_all[scoped_all.selected].itertuples():
+        for role in ("source", "target"):
+            grp = getattr(row, role + "_group")
+            if grp in ("unfetched", "unsampled"):
+                continue
+            uid = str(getattr(row, role))
+            l_val = int(getattr(row, role + "_l"))
+            c_val = int(getattr(row, role + "_c"))
+            if uid not in users:
+                total = l_val + c_val
+                users[uid] = {
+                    "id": uid,
+                    "l": l_val,
+                    "c": c_val,
+                    "total": total,
+                    "c_share": float(c_val / total) if total > 0 else None,
+                    "group": classified_group(l_val, c_val, threshold, ""),
+                    "in_cross": uid in cross_users,
+                    "replies": 0,
+                }
+            users[uid]["replies"] += 1
+    return sorted(users.values(), key=lambda u: (-u["total"], u["id"]))
+
+
+def network_metrics(edges, location, direction, author, target, comment_index, topic_rows, user="", threshold=0.8):
     eligible = edges[edges.eligible]
     scoped = eligible if not location else eligible[eligible.community == location]
     scoped_all = edges if not location else edges[edges.community == location]
@@ -371,5 +454,6 @@ def network_metrics(edges, location, direction, author, target, comment_index, t
         "unique_directions": len(dedup), "unique_cross_directions": int(dedup.cross.sum()),
         "unique_cross_pairs": len({(r.thread, *sorted((r.source, r.target))) for r in cross.itertuples()}),
         "topics": topic_rows,
+        "stance_users": _build_stance_users(scoped_all, cross, threshold),
         "reply_terms": [{"word": w, "count": n} for w, n in sorted(terms.items(), key=lambda kv: (-kv[1], kv[0]))[:12] if n >= 2]
     }

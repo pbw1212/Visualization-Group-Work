@@ -50,6 +50,7 @@
           <button data-panel="phase" type="button" aria-pressed="false"><i lang="en">02</i>事件前后变化</button>
           <button data-panel="words" type="button" aria-pressed="false"><i lang="en">03</i>同题用词与情绪</button>
           <button data-panel="replies" type="button" aria-pressed="false"><i lang="en">04</i>跨派别回复</button>
+          <button data-panel="model" type="button" aria-pressed="false"><i lang="en">05</i>主题与媒体源</button>
         </nav>
       </div>
 
@@ -59,6 +60,7 @@
         <button class="finding-btn" data-finding="agenda" type="button">② 国会后科技治理跃升</button>
         <button class="finding-btn" data-finding="term" type="button">③ term 词频虚高 92%</button>
         <button class="finding-btn" data-finding="dyad" type="button">④ 跨派回复 6/9 来自同一对</button>
+        <button class="finding-btn" data-finding="echo" type="button">⑤ 媒体源重合仅 6.4%</button>
       </div>
     </header>
 
@@ -286,6 +288,13 @@
               </div>
               <div id="emotion-rows"></div>
               <div id="emotion-legend" class="emotion-legend"></div>
+              <div class="emotion-trend-wrap">
+                <div class="sub-mini-head">
+                  <span>15 日逐日负面情绪占比（VADER 自动）</span>
+                  <span class="dim">空心点为当日 &lt;5 条 · 点选日期下钻</span>
+                </div>
+                <div id="emotion-trend" class="emotion-trend" aria-label="15 日逐日负面情绪占比折线图，点击日期筛选"></div>
+              </div>
             </div>
 
             <div class="sub-block word-block">
@@ -362,6 +371,14 @@
               <p id="network-coverage" class="panel-note"></p>
             </div>
 
+            <div class="sub-block stance-block">
+              <div class="sub-head">
+                <h3>抽样用户历史立场分布</h3>
+                <span id="stance-summary" class="dim stance-summary"></span>
+              </div>
+              <div id="stance-dist" class="stance-dist" aria-label="抽样回复用户事件前 60 天历史立场分布图，随立场门槛实时更新"></div>
+            </div>
+
             <div class="sub-block rank-block">
               <div class="sub-head">
                 <h3 id="ranking-title">跨派互动关系图</h3>
@@ -386,6 +403,55 @@
             <div id="pair-tabs" class="pair-tabs" hidden></div>
             <div id="pair-preview"></div>
           </div>
+        </div>
+      </section>
+
+      <!-- ─── 4E. LOWER DESK 05: TOPIC SEMANTIC SPACE & MEDIA ECHO CHAMBER ─── -->
+      <section id="model-panel" class="analysis-desk" hidden aria-labelledby="model-title">
+        <div class="spread model-spread">
+          <div class="col-left model-left">
+            <div class="sec-head">
+              <div class="sec-title-wrap">
+                <span class="sec-kicker" lang="en">TOPIC SEMANTIC SPACE &amp; WEIGHTS</span>
+                <h2 id="model-title">NMF 主题语义空间与词权重</h2>
+              </div>
+              <div class="model-controls">
+                <div class="mode-switch" role="group" aria-label="切换散点着色方式">
+                  <button class="color-mode-btn active" data-color-mode="side" type="button" aria-pressed="true">按社区着色</button>
+                  <button class="color-mode-btn" data-color-mode="topic" type="button" aria-pressed="false">按主题着色</button>
+                </div>
+                <button id="topic-brush-clear" class="editorial-link" type="button" hidden>清除框选</button>
+              </div>
+            </div>
+
+            <div id="topic-map" class="topic-map" aria-label="抽样帖子 2D t-SNE 语义投影散点图，点击圆点锁定帖子，拖拽可矩形框选"></div>
+            <div id="topic-brush-summary" class="brush-summary" hidden></div>
+            <p id="topic-map-note" class="panel-note foot-note"></p>
+
+            <div class="sub-block weight-block">
+              <div class="sub-head">
+                <h3 id="weight-heading">主题特征词权重</h3>
+                <span id="model-quality-badge" class="dim model-quality"></span>
+              </div>
+              <div id="weight-topic-tabs" class="weight-topic-tabs" role="group" aria-label="切换查看 NMF 主题词权重"></div>
+              <div id="topic-weights" class="topic-weights"></div>
+              <div id="topic-neighbors" class="topic-neighbors"></div>
+            </div>
+          </div>
+
+          <aside class="col-right model-right" aria-labelledby="domain-title">
+            <div class="sec-head">
+              <div class="sec-title-wrap">
+                <span class="sec-kicker" lang="en">MEDIA ECHO CHAMBER</span>
+                <h2 id="domain-title">新闻媒体源对照</h2>
+              </div>
+              <button id="domains-more" class="editorial-link" type="button">全部媒体源 →</button>
+            </div>
+
+            <div id="domain-stats" class="domain-stats"></div>
+            <div id="domain-chart" class="domain-chart"></div>
+            <p id="domain-note" class="panel-note foot-note"></p>
+          </aside>
         </div>
       </section>
     </main>

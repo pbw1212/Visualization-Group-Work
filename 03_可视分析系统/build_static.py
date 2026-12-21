@@ -48,6 +48,13 @@ def build_bundle(out_dir: Path, hf_readme: bool = False) -> None:
     sentiment_audit = json.loads(sentiment_audit_path.read_text(encoding="utf-8")) if sentiment_audit_path.exists() else None
     topic_audit_path = DATA / "topic_audit.json"
     topic_audit = json.loads(topic_audit_path.read_text(encoding="utf-8")) if topic_audit_path.exists() else None
+    topic_proj = json.loads((DATA / "topic_projection.json").read_text(encoding="utf-8"))
+    topic_space_meta = {
+        "method": topic_proj["method"],
+        "silhouette": topic_proj["silhouette"],
+        "topic_terms": topic_proj["topic_terms"],
+        "topic_similarity": topic_proj["topic_similarity"],
+    }
 
     payload = {
         "meta": {
@@ -56,6 +63,11 @@ def build_bundle(out_dir: Path, hf_readme: bool = False) -> None:
             "sides": list(SIDES),
             "sentiment_audit": sentiment_audit,
             "topic_audit": topic_audit,
+            "topic_space": topic_space_meta,
+        },
+        "topic_projection": {
+            **topic_space_meta,
+            "threads": topic_proj["threads"],
         },
         "topic_terms": topic_terms,
         "title_translations": TITLE_TRANSLATIONS,
@@ -76,11 +88,11 @@ def build_bundle(out_dir: Path, hf_readme: bool = False) -> None:
             for r in comments.itertuples()
         ],
         "shares": [
-            [str(r.event), int(r.offset), str(r.community), int(r.topic)]
+            [str(r.event), int(r.offset), str(r.community), int(r.topic), str(r.domain or "")]
             for r in shares.itertuples()
         ],
         "threads": [
-            [str(r.thread), str(r.event), str(r.community), int(r.topic), str(r.title), str(r.domain)]
+            [str(r.thread), str(r.event), str(r.community), int(r.topic), str(r.title), str(r.domain), int(r.offset)]
             for r in threads.itertuples()
         ],
         "replies": [

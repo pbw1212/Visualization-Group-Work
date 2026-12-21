@@ -9,18 +9,36 @@ const DEFAULT = {
   event: "election", lo: 0, hi: 0, metric: "comments", topic: -1,
   side: "Conservative", exclude: "", inspect: "", same: false, panel: "overview",
   token: "", sentiment: "", direction: "", author: "", target: "", user: "",
-  location: "", threshold: 0.8, emotion_scope: "all", sym: false, mode: "words"
+  location: "", domain: "", threshold: 0.8, emotion_scope: "all", sym: false, mode: "words"
 };
 const METRICS = { comments: "评论数", weighted: "加权估算评论", shares: "新闻分享帖", authors: "发言人数" };
 const EMOTION_CN = { negative: "负面", neutral: "中性", positive: "正面" };
 const EMOTION_KEYS = ["negative", "neutral", "positive"];
-const FACET_KEYS = ["token", "sentiment", "direction", "author", "target", "user", "location"];
-const CLEAR_FACETS = { token: "", sentiment: "", direction: "", author: "", target: "", user: "", location: "" };
+const FACET_KEYS = ["token", "sentiment", "direction", "author", "target", "user", "location", "domain"];
+const CLEAR_FACETS = { token: "", sentiment: "", direction: "", author: "", target: "", user: "", location: "", domain: "" };
+const TOPIC_COLORS = {
+  0: "#9a9891",
+  1: "#6b5b7b",
+  2: "#3c546a",
+  3: "#8c4a32",
+  4: "#9e3834",
+  5: "#4c6a6b",
+  6: "#2d6a5f",
+  7: "#7c6848",
+  8: "#2f5275",
+  9: "#9a6b2f",
+  10: "#545863",
+};
+const TOPIC_SHORT = {
+  1: "社会文化", 2: "国会弹劾", 3: "警务抗议", 4: "选举计票", 5: "对外安全",
+  6: "新冠卫生", 7: "法院司法", 8: "竞选交接", 9: "经济财政", 10: "科技治理",
+};
 const FINDINGS = {
   spike: { event: "election", lo: 0, hi: 0, topic: -1, side: "Conservative", panel: "overview", metric: "comments", exclude: "", inspect: "", ...CLEAR_FACETS, sym: false },
   agenda: { event: "capitol", lo: -7, hi: 7, topic: -1, side: "Conservative", panel: "phase", metric: "shares", exclude: "", inspect: "", ...CLEAR_FACETS, sym: false },
   term: { event: "capitol", lo: -7, hi: 7, topic: 2, side: "Conservative", panel: "words", metric: "comments", exclude: "", inspect: "", ...CLEAR_FACETS, token: "term", mode: "words" },
-  dyad: { event: "election", lo: -7, hi: 7, topic: -1, side: "Conservative", panel: "replies", metric: "comments", exclude: "", inspect: "", ...CLEAR_FACETS }
+  dyad: { event: "election", lo: -7, hi: 7, topic: -1, side: "Conservative", panel: "replies", metric: "comments", exclude: "", inspect: "", ...CLEAR_FACETS },
+  echo: { event: "election", lo: -7, hi: 7, topic: -1, side: "Conservative", panel: "model", metric: "shares", exclude: "", inspect: "", ...CLEAR_FACETS, sym: false }
 };
 
 const byId = id => document.getElementById(id);
@@ -31,6 +49,7 @@ const excludedIds = () => (state.exclude ? state.exclude.split(",").filter(Boole
 let meta, data, state = { ...DEFAULT }, undoStack = [], request, serial = 0, loading = false;
 let drag = null, detailPost = null, keyAnchor = null, keyCursor = null;
 let hoverTimeline = null, activePairIdx = 0;
+let topicColorMode = "side", mapBrushIds = null, mapDrag = null;
 
 function vaderTooltip() {
   const audit = meta?.sentiment_audit;
@@ -49,12 +68,13 @@ function readState() {
   if (q.has("event") && meta.events[q.get("event")]) s.event = q.get("event");
   if (q.has("metric") && METRICS[q.get("metric")]) s.metric = q.get("metric");
   if (SIDES.includes(q.get("side"))) s.side = q.get("side");
-  if (["overview", "phase", "words", "replies"].includes(q.get("panel"))) s.panel = q.get("panel");
+  if (["overview", "phase", "words", "replies", "model"].includes(q.get("panel"))) s.panel = q.get("panel");
   if (q.get("token") && /^[\w' -]{1,80}$/.test(q.get("token"))) s.token = q.get("token").toLowerCase();
   if (EMOTION_KEYS.includes(q.get("sentiment"))) s.sentiment = q.get("sentiment");
   if (["cross", ...SIDES.flatMap(a => SIDES.map(b => a + ">" + b))].includes(q.get("direction"))) s.direction = q.get("direction");
   for (const k of ["author", "target", "user"]) if (/^U-[a-f0-9]+$/.test(q.get(k) || "")) s[k] = q.get(k);
   if (SIDES.includes(q.get("location"))) s.location = q.get("location");
+  if (q.get("domain") && /^[a-z0-9.-]{1,80}$/.test(q.get("domain"))) s.domain = q.get("domain");
   if ([0.7, 0.8, 0.9].includes(Number(q.get("threshold")))) s.threshold = Number(q.get("threshold"));
   if (q.get("emotion_scope") === "word") s.emotion_scope = "word";
   for (const k of ["lo", "hi", "topic"]) {
@@ -97,6 +117,7 @@ function commit(change, options = {}) {
   if (!options.keyboard) keyAnchor = keyCursor = null;
   if ("event" in change && change.event !== state.event) {
     activePairIdx = 0;
+    mapBrushIds = null;
   }
   if ("direction" in change || "author" in change || "target" in change || "user" in change || "location" in change || "topic" in change) {
     activePairIdx = 0;
@@ -744,6 +765,23 @@ function renderLeadCopy() {
       heroFig = "0 / " + n.eligible;
       heroNote = "当前筛选范围内的跨派直接回复 / 可判定立场总数";
     }
+  } else if (state.panel === "model") {
+    const ds = data.domains?.stats || {};
+    const jPct = ds.jaccard != null ? (ds.jaccard * 100).toFixed(1) + "%" : "—";
+    kicker = "TOPICS & MEDIA SOURCES · " + (state.event === "election" ? "2020 U.S. ELECTION" : "2021 CAPITOL ATTACK");
+    if (state.domain) {
+      headline = "已锁定媒体来源 " + state.domain + "，全站联动追踪其议题与评论";
+      standfirst = when + "，自由派与保守派共有媒体域名 " + fmt(ds.overlap_domains || 0) + " 个（Jaccard " + jPct + "）；再次点击该域名或点清除按钮即可返回全部来源。";
+      heroFig = state.domain;
+      heroNote = "当前筛选的新闻媒体域名（支持分享帖、时间线与语义图联动）";
+    } else {
+      headline = when + "，两派分享的新闻媒体源重合度仅 " + jPct;
+      standfirst = "自由派涉及 " + fmt(ds.liberal_domains || 0) + " 个域名（" + fmt(ds.liberal_shares || 0)
+        + " 篇），保守派涉及 " + fmt(ds.conservative_domains || 0) + " 个域名（" + fmt(ds.conservative_shares || 0)
+        + " 篇），共有仅 " + fmt(ds.overlap_domains || 0) + " 个；左侧展示 NMF k=10 主题 2D 语义投影与词权重。";
+      heroFig = jPct;
+      heroNote = "两社区分享域名重合度（" + fmt(ds.overlap_domains || 0) + " 个共有）";
+    }
   } else {
     kicker = (state.event === "election" ? "2020 U.S. ELECTION" : "2021 CAPITOL ATTACK") + " · " + (single ? data.dates[state.lo + 7].replaceAll("-", ".") : "15-DAY WINDOW");
     if (showRemoved && rmHereTotal > 0 && data.before_total > 0) {
@@ -1008,6 +1046,90 @@ function renderEmotion() {
 
   text("emotion-scope", state.emotion_scope === "word" && state.token ? "仅含选定词" : "该话题全部评论");
   byId("emotion-scope").disabled = !state.token;
+  renderEmotionTrend();
+}
+
+function renderEmotionTrend() {
+  const host = byId("emotion-trend");
+  const daily = data.text_analysis?.emotion_daily;
+  if (!daily) { host.replaceChildren(); return; }
+  const W = 540, H = 128;
+  const padL = 34, padR = 12, padT = 16, padB = 22;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const step = plotW / 15;
+  const xAt = i => padL + step * (i + 0.5);
+  const yAt = ratio => padT + plotH * (1 - ratio);
+  const svg = svgEl("svg", { class: "trend-svg", viewBox: `0 0 ${W} ${H}` });
+
+  const loIdx = state.lo + 7, hiIdx = state.hi + 7;
+  if (loIdx > 0 || hiIdx < 14) {
+    const sx = xAt(loIdx) - step * 0.45;
+    const sw = (hiIdx - loIdx + 0.9) * step;
+    svg.append(svgEl("rect", { x: sx, y: padT, width: sw, height: plotH, fill: "rgba(17,17,16,0.045)", stroke: "#c4c1b9", "stroke-width": 0.8 }));
+  }
+
+  [0, 0.5, 1].forEach(tick => {
+    const yy = yAt(tick);
+    svg.append(
+      svgEl("line", { x1: padL, y1: yy, x2: W - padR, y2: yy, stroke: tick === 0 ? "#8d8b84" : "#eceae4", "stroke-width": 1 }),
+      svgEl("text", { x: padL - 5, y: yy + 3.5, "text-anchor": "end", fill: MUTED, "font-size": 9.5 }, Math.round(tick * 100) + "%")
+    );
+  });
+
+  const evX = xAt(7);
+  svg.append(svgEl("line", { x1: evX, y1: padT - 4, x2: evX, y2: padT + plotH, stroke: "rgba(17,17,16,0.34)", "stroke-dasharray": "2,3", "stroke-width": 1 }));
+
+  SIDES.forEach(side => {
+    const series = daily[side] || [];
+    const color = COL[side];
+    let seg = [];
+    const flush = () => {
+      if (seg.length >= 2) {
+        svg.append(svgEl("path", {
+          d: seg.map((p, k) => (k === 0 ? "M" : "L") + p.x.toFixed(1) + " " + p.y.toFixed(1)).join(" "),
+          fill: "none", stroke: color, "stroke-width": 1.65, "stroke-linejoin": "round", "stroke-linecap": "round"
+        }));
+      }
+      seg = [];
+    };
+    series.forEach((b, i) => {
+      if (!b.n) { flush(); return; }
+      const ratio = b.neg / b.n;
+      seg.push({ x: xAt(i), y: yAt(ratio) });
+    });
+    flush();
+    series.forEach((b, i) => {
+      if (!b.n) return;
+      const small = b.n < 5;
+      svg.append(svgEl("circle", {
+        cx: xAt(i).toFixed(1),
+        cy: yAt(b.neg / b.n).toFixed(1),
+        r: (i >= loIdx && i <= hiIdx) ? 3.2 : 2.6,
+        fill: small ? "#ffffff" : color,
+        stroke: color,
+        "stroke-width": small ? 1.4 : 0.8,
+        "pointer-events": "none"
+      }));
+    });
+  });
+
+  for (let i = 0; i < 15; i++) {
+    const iso = data.dates[i];
+    const lbl = i === 0 || i === 7 || i === 14 ? iso.slice(5).replace("-", "/") : String(Number(iso.slice(8)));
+    svg.append(svgEl("text", {
+      x: xAt(i), y: H - 6, "text-anchor": "middle",
+      fill: (i === 7 || (i >= loIdx && i <= hiIdx)) ? INK : MUTED,
+      "font-size": 9.5, "font-weight": i === 7 ? 700 : 400
+    }, lbl));
+    const hit = svgEl("rect", { class: "trend-hit", x: xAt(i) - step / 2, y: padT - 4, width: step, height: plotH + 10 });
+    const lb = daily.Liberal[i], cb = daily.Conservative[i];
+    const fmtRow = (s, b) => SIDE_CN[s] + " 负面 " + (b.n ? `${b.neg}/${b.n}（${pct(b.neg, b.n)}）${b.n < 5 ? " · 样本较少" : ""}` : "无样本");
+    hit.addEventListener("pointermove", ev => tooltip(ev, `${dayLabel(iso)}${i === 7 ? "（事件日）" : ""}\n${fmtRow("Liberal", lb)}\n${fmtRow("Conservative", cb)}\n点击下钻该日`));
+    hit.addEventListener("pointerleave", hideTip);
+    hit.onclick = () => { hideTip(); commit({ lo: i - 7, hi: i - 7, inspect: "" }); };
+    svg.append(hit);
+  }
+  host.replaceChildren(svg);
 }
 
 function renderWordPlot() {
@@ -1352,6 +1474,7 @@ function renderNetwork() {
   text("ranking-title", state.direction && state.direction !== "cross" ? "所选方向互动关系图" : "跨派互动关系图");
   byId("clear-author").disabled = !state.author && !state.target && !state.user;
 
+  renderStanceDist();
   renderNetworkGraph();
 
   if (n.reply_terms.length) {
@@ -1370,6 +1493,466 @@ function renderNetwork() {
   }
 
   renderPair();
+}
+
+function hashUnit(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 10000) / 10000;
+}
+
+function renderStanceDist() {
+  const host = byId("stance-dist");
+  const summaryEl = byId("stance-summary");
+  const users = data.network?.stance_users || [];
+  if (!users.length) {
+    summaryEl.textContent = "";
+    host.replaceChildren(element("p", "empty-analysis", "当前筛选范围内无已查询历史立场的抽样用户。"));
+    return;
+  }
+
+  let nLib = 0, nCon = 0, nMix = 0, nInsuff = 0, nZero = 0;
+  let maxTotal = 5;
+  users.forEach(u => {
+    if (u.group === "Liberal") nLib++;
+    else if (u.group === "Conservative") nCon++;
+    else if (u.group === "mixed") nMix++;
+    else nInsuff++;
+    if (u.total === 0) nZero++;
+    if (u.total > maxTotal) maxTotal = u.total;
+  });
+  summaryEl.textContent = `自由 ${nLib} · 混合 ${nMix} · 保守 ${nCon} · 不足 ${nInsuff}（含无记录 ${nZero}）`;
+
+  const W = 490, H = 180;
+  const zeroX = 14, zeroW = 52;
+  const pL = 94, pR = 474, pT = 20, pB = 146;
+  const pW = pR - pL, pH = pB - pT;
+  const yMaxLog = Math.max(2, Math.ceil(Math.log10(Math.max(10, maxTotal))));
+  const xOf = share => pL + share * pW;
+  const yOf = total => pB - (Math.log10(Math.max(1, total)) / yMaxLog) * pH;
+  const th = state.threshold;
+  const xLo = xOf(1 - th), xHi = xOf(th), y5 = yOf(5);
+
+  const svg = svgEl("svg", { class: "stance-svg", viewBox: `0 0 ${W} ${H}` });
+
+  // Zero-history inset bar on left
+  const zeroRatio = users.length ? nZero / users.length : 0;
+  const zeroBarH = Math.max(nZero ? 4 : 0, zeroRatio * (pH - 22));
+  svg.append(
+    svgEl("rect", { x: zeroX, y: pT, width: zeroW, height: pB - pT, fill: "#f7f6f3", stroke: "#e5e3dd", "stroke-width": 0.8 }),
+    svgEl("rect", { x: zeroX + 12, y: pB - zeroBarH, width: zeroW - 24, height: zeroBarH, fill: "#b4b1a9" }),
+    svgEl("text", { x: zeroX + zeroW / 2, y: Math.max(pT + 14, pB - zeroBarH - 6), "text-anchor": "middle", fill: INK, "font-size": 10.5, "font-weight": 700 }, String(nZero)),
+    svgEl("text", { x: zeroX + zeroW / 2, y: pB + 14, "text-anchor": "middle", fill: MUTED, "font-size": 9.5 }, "无记录"),
+    svgEl("text", { x: zeroX + zeroW / 2, y: pB + 26, "text-anchor": "middle", fill: MUTED, "font-size": 9 }, "(0 条)"),
+    svgEl("line", { x1: 76, y1: pT, x2: 76, y2: pB + 2, stroke: "#dcdad3", "stroke-width": 1 })
+  );
+
+  // Shaded exclusion zones
+  svg.append(
+    svgEl("rect", { x: pL, y: y5, width: pW, height: pB - y5, fill: "rgba(17,17,16,0.032)" }),
+    svgEl("rect", { x: xLo, y: pT, width: xHi - xLo, height: y5 - pT, fill: "rgba(154,107,47,0.075)" }),
+    svgEl("text", { x: (xLo + xHi) / 2, y: pT + 12, "text-anchor": "middle", fill: SHIFT_DOWN, "font-size": 9.5, "font-weight": 600 }, "混合剔除区"),
+    svgEl("rect", { x: (pL + pR) / 2 - 44, y: pB - 14, width: 88, height: 12, fill: "rgba(255,255,255,0.86)" }),
+    svgEl("text", { x: (pL + pR) / 2, y: pB - 5, "text-anchor": "middle", fill: MUTED, "font-size": 9 }, "历史 <5 条剔除区")
+  );
+
+  // Log Y ticks
+  [1, 5, 20, 100, 1000, 5000].filter(v => Math.log10(v) <= yMaxLog + 0.01).forEach(tick => {
+    const yy = yOf(tick);
+    const isMin = tick === 5;
+    svg.append(
+      svgEl("line", {
+        x1: pL, y1: yy, x2: pR, y2: yy,
+        stroke: isMin ? "#6e6d68" : "#eceae4",
+        "stroke-dasharray": isMin ? "3,2" : "",
+        "stroke-width": isMin ? 1 : 0.8
+      }),
+      svgEl("text", { x: pL - 5, y: yy + 3.2, "text-anchor": "end", fill: isMin ? INK : MUTED, "font-size": 9, "font-weight": isMin ? 700 : 400 }, fmt(tick))
+    );
+  });
+
+  // Dynamic threshold vertical lines
+  [[xLo, Math.round((1 - th) * 100) + "%"], [xHi, Math.round(th * 100) + "%"]].forEach(([xx, lbl]) => {
+    svg.append(
+      svgEl("line", { x1: xx, y1: pT, x2: xx, y2: pB, stroke: SHIFT_DOWN, "stroke-dasharray": "3,2", "stroke-width": 1.1 }),
+      svgEl("text", { x: xx, y: pT - 5, "text-anchor": "middle", fill: SHIFT_DOWN, "font-size": 9.5, "font-weight": 700 }, lbl)
+    );
+  });
+
+  // X axis labels
+  [[0, "0% 极偏自由"], [0.5, "50%"], [1, "100% 极偏保守"]].forEach(([v, lbl], idx) => {
+    svg.append(svgEl("text", {
+      x: xOf(v), y: pB + 14,
+      "text-anchor": idx === 0 ? "start" : idx === 2 ? "end" : "middle",
+      fill: MUTED, "font-size": 9.5
+    }, lbl));
+  });
+  svg.append(svgEl("text", { x: (pL + pR) / 2, y: pB + 28, "text-anchor": "middle", fill: MUTED, "font-size": 9 }, "保守派历史发言占比 c / (l + c)　·　纵轴：60 天历史发言总数（对数）"));
+
+  // Dots: draw non-cross first, cross-talk and selected on top
+  const grpCol = { Liberal: BLUE, Conservative: RED, mixed: SHIFT_DOWN, insufficient: "#b4b1a9" };
+  const grpCn = { Liberal: "自由派", Conservative: "保守派", mixed: "混合立场", insufficient: "历史不足" };
+  const nonzero = users.filter(u => u.total > 0).sort((a, b) => Number(a.in_cross) - Number(b.in_cross));
+  nonzero.forEach(u => {
+    const jx = (hashUnit(u.id + "x") - 0.5) * 9;
+    const jy = (hashUnit(u.id + "y") - 0.5) * 5;
+    const cx = Math.max(pL + 2.5, Math.min(pR - 2.5, xOf(u.c_share) + jx));
+    const cy = Math.max(pT + 2.5, Math.min(pB - 2.5, yOf(u.total) + jy));
+    const isSel = state.user === u.id;
+    const r = isSel ? 5.2 : (u.in_cross ? 4.1 : (u.group === "insufficient" ? 2.2 : 2.7));
+    const dot = svgEl("circle", {
+      cx: cx.toFixed(1), cy: cy.toFixed(1), r,
+      fill: grpCol[u.group] || "#b4b1a9",
+      opacity: u.in_cross || isSel ? 0.96 : (u.group === "insufficient" ? 0.55 : 0.72),
+      class: "stance-dot" + (u.in_cross ? " cross-ring" : "") + (isSel ? " selected-user" : "")
+    });
+    const shareTxt = (u.c_share * 100).toFixed(1) + "%";
+    dot.addEventListener("pointermove", ev => tooltip(ev,
+      `${u.id}（${grpCn[u.group]}）${u.in_cross ? " · 含跨派回复" : ""}\n事件前 60 天：自由 ${u.l} / 保守 ${u.c}（共 ${u.total} 条，保守占比 ${shareTxt}）\n当前范围内涉及抽样回复 ${u.replies} 条${(u.group === "Liberal" || u.group === "Conservative") ? "\n点击筛选该用户" : ""}`
+    ));
+    dot.addEventListener("pointerleave", hideTip);
+    if (u.group === "Liberal" || u.group === "Conservative") {
+      dot.onclick = () => {
+        hideTip();
+        facetCommit({ user: state.user === u.id ? "" : u.id, author: "", target: "", direction: state.direction || (u.in_cross ? "cross" : "") });
+      };
+    }
+    svg.append(dot);
+  });
+
+  host.replaceChildren(svg);
+}
+
+/* ─── DESK V: NMF TOPIC SEMANTIC SPACE & MEDIA ECHO CHAMBER ─── */
+function activeWeightTopicId() {
+  if (state.topic > 0) return state.topic;
+  const top = (data.topics || []).find(t => t.id > 0);
+  return top ? top.id : 1;
+}
+
+function renderModelPanel() {
+  renderTopicMap();
+  renderTopicWeights();
+  renderDomainPanel();
+}
+
+function renderTopicMap() {
+  const host = byId("topic-map");
+  const space = data.topic_space;
+  const brushBox = byId("topic-brush-summary");
+  const clearBtn = byId("topic-brush-clear");
+  if (!space || !space.points?.length) {
+    host.replaceChildren(element("p", "empty-analysis", "当前事件暂无主题语义投影数据。"));
+    return;
+  }
+
+  document.querySelectorAll(".color-mode-btn").forEach(b => {
+    const on = b.dataset.colorMode === topicColorMode;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+
+  const W = 600, H = 370, padX = 48, padY = 34;
+  const plotW = W - padX * 2, plotH = H - padY * 2;
+  const xOf = nx => padX + ((nx + 1) / 2) * plotW;
+  const yOf = ny => padY + ((1 - ny) / 2) * plotH;
+  const svg = svgEl("svg", { class: "topic-map-svg", viewBox: `0 0 ${W} ${H}` });
+
+  // Faint archival grid crosshairs
+  svg.append(
+    svgEl("line", { x1: padX - 18, y1: H / 2, x2: W - padX + 18, y2: H / 2, stroke: "#eceae4", "stroke-width": 0.8 }),
+    svgEl("line", { x1: W / 2, y1: padY - 12, x2: W / 2, y2: H - padY + 12, stroke: "#eceae4", "stroke-width": 0.8 })
+  );
+
+  // Brush drag layer (background capture)
+  const bg = svgEl("rect", { x: 0, y: 0, width: W, height: H, fill: "transparent", cursor: "crosshair" });
+  const brushRect = svgEl("rect", { fill: "rgba(17,17,16,0.06)", stroke: INK, "stroke-dasharray": "4,3", "stroke-width": 1, hidden: "true", "pointer-events": "none" });
+  svg.append(bg);
+
+  const pts = space.points;
+  const brushSet = mapBrushIds ? new Set(mapBrushIds) : null;
+  const ordered = pts.slice().sort((a, b) => Number(a.active) - Number(b.active) || a.period_comments - b.period_comments);
+  let activeCount = 0;
+
+  ordered.forEach(p => {
+    const isHit = p.active && !p.excluded;
+    if (isHit) activeCount++;
+    const inBrush = !brushSet || brushSet.has(p.id);
+    const isSel = state.inspect === p.id;
+    const fill = isHit
+      ? (topicColorMode === "topic" ? (TOPIC_COLORS[p.topic] || "#6e6d68") : (COL[p.side] || INK))
+      : "#d4d2cb";
+    const r = isHit ? (3.2 + Math.min(10.5, Math.sqrt(Math.max(1, p.period_comments)) * 0.7)) : 2.3;
+    const opacity = isSel ? 1 : (isHit ? (inBrush ? 0.82 : 0.18) : 0.36);
+
+    const dot = svgEl("circle", {
+      cx: xOf(p.x).toFixed(1),
+      cy: yOf(p.y).toFixed(1),
+      r: (isSel ? r + 1.5 : r).toFixed(1),
+      fill,
+      opacity,
+      stroke: isSel ? INK : "#ffffff",
+      "stroke-width": isSel ? 2.0 : 0.8,
+      class: "map-dot" + (isSel ? " selected-thread" : "")
+    });
+    const tLabel = p.translation ? `${p.translation}\n` : "";
+    const top2Txt = (p.top2 || []).map(([tid, sh]) => `${TOPIC_SHORT[tid] || topicName(tid)} ${(sh * 100).toFixed(0)}%`).join(" / ");
+    dot.addEventListener("pointermove", ev => tooltip(ev,
+      `${tLabel}${p.title.slice(0, 88)}\n${SIDE_CN[p.side]} · ${topicName(p.topic)} · ${p.domain || "无域名"}\n窗口命中 ${p.period_comments} 条 / 全窗 ${p.comments} 条 · 置信度 ${(p.confidence * 100).toFixed(1)}%\n主分布：${top2Txt}\n点击锁定该帖时间线贡献`
+    ));
+    dot.addEventListener("pointerleave", hideTip);
+    dot.onclick = ev => {
+      ev.stopPropagation();
+      hideTip();
+      commit({ inspect: state.inspect === p.id ? "" : p.id, side: p.side });
+    };
+    svg.append(dot);
+  });
+
+  // Centroid labels with lightweight collision nudging
+  const centroids = (space.centroids || []).map(c => ({
+    ...c,
+    sx: xOf(c.x),
+    sy: yOf(c.y),
+    label: `T${c.id} ${TOPIC_SHORT[c.id] || c.name.slice(0, 4)}`,
+  }));
+  centroids.sort((a, b) => a.sy - b.sy);
+  for (let i = 0; i < centroids.length; i++) {
+    for (let j = 0; j < i; j++) {
+      if (Math.abs(centroids[i].sx - centroids[j].sx) < 72 && Math.abs(centroids[i].sy - centroids[j].sy) < 19) {
+        centroids[i].sy = Math.min(H - 18, centroids[j].sy + 19);
+      }
+    }
+  }
+  centroids.forEach(c => {
+    const isAct = state.topic === c.id;
+    const lw = Math.max(58, c.label.length * 10.5 + 8);
+    const lx = Math.max(lw / 2 + 4, Math.min(W - lw / 2 - 4, c.sx));
+    const ly = Math.max(14, Math.min(H - 14, c.sy));
+    const g = svgEl("g", { class: "map-centroid" + (isAct ? " active" : ""), role: "button", tabindex: "0" });
+    g.append(
+      svgEl("rect", { x: (lx - lw / 2).toFixed(1), y: (ly - 9).toFixed(1), width: lw, height: 17, fill: isAct ? INK : "rgba(255,255,255,0.92)", stroke: isAct ? INK : "#c9c6be", "stroke-width": 0.9 }),
+      svgEl("text", { x: lx.toFixed(1), y: (ly + 3.2).toFixed(1), "text-anchor": "middle" }, c.label)
+    );
+    g.addEventListener("pointermove", ev => tooltip(ev, `T${c.id} ${c.name}\n该事件抽样帖 ${c.n} 篇（当前命中 ${c.active_n} 篇）\n点击按该话题筛选`));
+    g.addEventListener("pointerleave", hideTip);
+    g.onclick = ev => {
+      ev.stopPropagation();
+      hideTip();
+      commit({ topic: state.topic === c.id ? -1 : c.id, inspect: "" });
+    };
+    g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); g.onclick(ev); } });
+    svg.append(g);
+  });
+
+  svg.append(brushRect);
+
+  // Pointer brushing on empty map area
+  const svgPoint = ev => {
+    const rect = svg.getBoundingClientRect();
+    return {
+      x: ((ev.clientX - rect.left) / rect.width) * W,
+      y: ((ev.clientY - rect.top) / rect.height) * H,
+    };
+  };
+  bg.addEventListener("pointerdown", ev => {
+    if (ev.button !== 0) return;
+    const pt = svgPoint(ev);
+    mapDrag = { x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y };
+    bg.setPointerCapture(ev.pointerId);
+    brushRect.removeAttribute("hidden");
+    brushRect.setAttribute("x", String(pt.x));
+    brushRect.setAttribute("y", String(pt.y));
+    brushRect.setAttribute("width", "0");
+    brushRect.setAttribute("height", "0");
+  });
+  bg.addEventListener("pointermove", ev => {
+    if (!mapDrag) return;
+    const pt = svgPoint(ev);
+    mapDrag.x1 = Math.max(0, Math.min(W, pt.x));
+    mapDrag.y1 = Math.max(0, Math.min(H, pt.y));
+    brushRect.setAttribute("x", String(Math.min(mapDrag.x0, mapDrag.x1)));
+    brushRect.setAttribute("y", String(Math.min(mapDrag.y0, mapDrag.y1)));
+    brushRect.setAttribute("width", String(Math.abs(mapDrag.x1 - mapDrag.x0)));
+    brushRect.setAttribute("height", String(Math.abs(mapDrag.y1 - mapDrag.y0)));
+  });
+  bg.addEventListener("pointerup", () => {
+    if (!mapDrag) return;
+    const bx0 = Math.min(mapDrag.x0, mapDrag.x1), bx1 = Math.max(mapDrag.x0, mapDrag.x1);
+    const by0 = Math.min(mapDrag.y0, mapDrag.y1), by1 = Math.max(mapDrag.y0, mapDrag.y1);
+    mapDrag = null;
+    brushRect.setAttribute("hidden", "true");
+    if (bx1 - bx0 < 8 && by1 - by0 < 8) {
+      if (mapBrushIds) { mapBrushIds = null; renderTopicMap(); }
+      return;
+    }
+    const hits = pts.filter(p => {
+      const px = xOf(p.x), py = yOf(p.y);
+      return p.active && !p.excluded && px >= bx0 && px <= bx1 && py >= by0 && py <= by1;
+    });
+    mapBrushIds = hits.map(p => p.id);
+    renderTopicMap();
+  });
+
+  host.replaceChildren(svg);
+
+  // Brush summary bar
+  clearBtn.hidden = !mapBrushIds;
+  if (mapBrushIds) {
+    const selectedPts = pts.filter(p => brushSet.has(p.id));
+    const libN = selectedPts.filter(p => p.side === "Liberal").length;
+    const conN = selectedPts.filter(p => p.side === "Conservative").length;
+    const comSum = selectedPts.reduce((acc, p) => acc + p.period_comments, 0);
+    const topicCnt = {};
+    selectedPts.forEach(p => { topicCnt[p.topic] = (topicCnt[p.topic] || 0) + 1; });
+    const topT = Object.entries(topicCnt).sort((a, b) => b[1] - a[1])[0];
+    const hottest = selectedPts.slice().sort((a, b) => b.period_comments - a.period_comments)[0];
+    const infoSpan = element("span", "", selectedPts.length
+      ? `已框选 ${selectedPts.length} 篇帖（自由 ${libN} / 保守 ${conN} · 合计 ${fmt(comSum)} 条评论${topT ? ` · 主议题：${topicName(Number(topT[0]))}` : ""}）`
+      : "框选区域内没有当前筛选命中的帖子。");
+    const acts = element("span", "brush-summary-actions");
+    if (hottest) {
+      const lockBtn = element("button", "editorial-link", "锁定框内最热帖");
+      lockBtn.type = "button";
+      lockBtn.onclick = () => commit({ inspect: hottest.id, side: hottest.side });
+      acts.append(lockBtn);
+    }
+    const clr = element("button", "editorial-link", "清除");
+    clr.type = "button";
+    clr.onclick = () => { mapBrushIds = null; renderTopicMap(); };
+    acts.append(clr);
+    brushBox.replaceChildren(infoSpan, acts);
+    brushBox.hidden = false;
+  } else {
+    brushBox.hidden = true;
+  }
+
+  const tsMeta = meta?.topic_space;
+  text("topic-map-note", `当前事件共 ${pts.length} 篇抽样帖（活跃命中 ${activeCount} 篇，灰点为未命中或已移掉）· 拖拽空白处框选 · 投影：${tsMeta?.method || "t-SNE"}`);
+}
+
+function renderTopicWeights() {
+  const tsMeta = meta?.topic_space;
+  const ta = meta?.topic_audit;
+  if (!tsMeta) return;
+  const activeTid = activeWeightTopicId();
+  text("weight-heading", `T${activeTid} ${topicName(activeTid)} · 特征词权重`);
+  text("model-quality-badge", `k=${ta?.selected || 10} · 双种子 Jaccard 1.000 · 轮廓系数 ${Number(tsMeta.silhouette).toFixed(3)}`);
+
+  byId("weight-topic-tabs").replaceChildren(...Object.keys(tsMeta.topic_terms).map(Number).sort((a, b) => a - b).map(tid => {
+    const b = element("button", "wt-tab" + (tid === activeTid ? " active" : ""), `T${tid} ${TOPIC_SHORT[tid] || topicName(tid)}`);
+    b.type = "button";
+    b.onclick = () => commit({ topic: tid, inspect: "" });
+    return b;
+  }));
+
+  const terms = tsMeta.topic_terms[String(activeTid)] || [];
+  byId("topic-weights").replaceChildren(...terms.map(item => {
+    const b = element("button", "weight-row");
+    b.type = "button";
+    b.title = `NMF 归一化权重 ${item.weight.toFixed(3)} · 点击跳转「03 同题用词与情绪」查语境`;
+    const track = element("span", "weight-track");
+    const fill = element("span", "weight-fill");
+    fill.style.width = Math.max(2, item.weight * 100) + "%";
+    fill.style.background = topicColorMode === "topic" ? (TOPIC_COLORS[activeTid] || "#3d3c39") : "#3d3c39";
+    track.append(fill);
+    b.append(element("span", "weight-word", item.word), track, element("span", "weight-val", item.weight.toFixed(2)));
+    b.onclick = () => facetCommit({
+      panel: "words",
+      topic: activeTid,
+      token: item.word,
+      mode: item.word.includes(" ") ? "phrases" : "words",
+      lo: -7,
+      hi: 7
+    });
+    return b;
+  }));
+
+  const simRow = (tsMeta.topic_similarity || [])[activeTid - 1] || [];
+  const nearest = simRow
+    .map((v, idx) => ({ tid: idx + 1, sim: v }))
+    .filter(x => x.tid !== activeTid)
+    .sort((a, b) => b.sim - a.sim)
+    .slice(0, 3);
+  byId("topic-neighbors").replaceChildren(
+    element("span", "", "词空间最近邻："),
+    ...nearest.map(x => {
+      const nb = element("button", "", `T${x.tid} ${TOPIC_SHORT[x.tid]} (${x.sim.toFixed(2)})`);
+      nb.type = "button";
+      nb.onclick = () => commit({ topic: x.tid, inspect: "" });
+      return nb;
+    })
+  );
+}
+
+function renderDomainPanel() {
+  const dom = data.domains;
+  if (!dom) return;
+  const st = dom.stats;
+  byId("domain-stats").replaceChildren(
+    (() => { const d = element("div", "dom-stat"); d.append(element("span", "", "自由派域名"), element("strong", "", fmt(st.liberal_domains))); return d; })(),
+    (() => { const d = element("div", "dom-stat"); d.append(element("span", "", "保守派域名"), element("strong", "", fmt(st.conservative_domains))); return d; })(),
+    (() => { const d = element("div", "dom-stat"); d.append(element("span", "", "双方共有"), element("strong", "", fmt(st.overlap_domains))); return d; })(),
+    (() => { const d = element("div", "dom-stat highlight"); d.append(element("span", "", "Jaccard 重合"), element("strong", "", (st.jaccard * 100).toFixed(1) + "%")); return d; })()
+  );
+
+  const chart = byId("domain-chart");
+  const groups = SIDES.map(side => {
+    const rows = dom[side] || [];
+    const total = side === "Liberal" ? st.liberal_shares : st.conservative_shares;
+    const maxS = Math.max(1, ...rows.map(r => r.shares));
+    const sec = element("div", "domain-group");
+    const hd = element("div", "domain-group-head");
+    const titleSpan = element("span", "");
+    titleSpan.append(element("i", "legend-dot " + side.toLowerCase()), sideFull(side) + " Top 10");
+    hd.append(titleSpan, element("small", "", `共 ${fmt(total)} 篇分享帖`));
+    sec.append(hd);
+
+    if (!rows.length) {
+      sec.append(element("p", "empty-analysis", "当前筛选范围内无该社区分享记录。"));
+    } else {
+      rows.forEach(item => {
+        const isSel = state.domain === item.domain;
+        const b = element("button", "domain-row " + side.toLowerCase() + (isSel ? " selected" : ""));
+        b.type = "button";
+        b.title = `${item.domain} · 分享 ${item.shares} 篇（${pct(item.shares, total)}）· 样本评论 ${item.comments} 条${item.shared ? " · 双方共有媒体源" : ""}\n点击按该媒体源联动筛选全站`;
+        const nw = element("span", "domain-name-wrap");
+        nw.append(element("span", "domain-name", item.domain));
+        if (item.shared) nw.append(element("span", "shared-badge", "共有"));
+        const bar = element("span", "domain-bar");
+        const fill = element("span", "domain-fill");
+        fill.style.width = Math.max(2, (item.shares / maxS) * 100) + "%";
+        bar.append(fill);
+        b.append(nw, bar, element("span", "domain-val", `${item.shares} · ${pct(item.shares, total)}`));
+        b.onclick = () => commit({ domain: state.domain === item.domain ? "" : item.domain, inspect: "" });
+        sec.append(b);
+      });
+    }
+    return sec;
+  });
+  chart.replaceChildren(...groups);
+  text("domain-note", "基于事件窗完整新闻分享库（非仅抽样评论帖）计算；点击任意域名可联动筛选时间线、语义散点图、用词与回复。注：自由派分享总量较小，跨组对比须同时关注绝对篇数。");
+}
+
+function showDomains() {
+  const dom = data.domains;
+  if (!dom) return;
+  const rows = (dom.all_rows || []).map(r => {
+    const isSel = state.domain === r.domain;
+    const b = element("button", "detail-row" + (isSel ? " selected" : ""));
+    b.type = "button";
+    b.append(
+      element("strong", "", r.domain + (r.shared ? "（双方共有）" : "")),
+      element("span", "", `自由派分享 ${fmt(r.Liberal)} 篇 · 保守派分享 ${fmt(r.Conservative)} 篇`)
+    );
+    b.onclick = () => { closeDrawer(); commit({ domain: state.domain === r.domain ? "" : r.domain, inspect: "" }); };
+    return b;
+  });
+  const intro = element("p", "", `当前范围内自由派共有 ${fmt(dom.stats.liberal_domains)} 个域名、保守派 ${fmt(dom.stats.conservative_domains)} 个域名，交集 ${fmt(dom.stats.overlap_domains)} 个（Jaccard ${(dom.stats.jaccard * 100).toFixed(1)}%）。以下按双派合计分享量展示前 60 个域名。`);
+  openDrawer("MEDIA SOURCES", "全部新闻媒体源与重合列表", [intro, ...rows]);
 }
 
 function renderPair() {
@@ -1461,7 +2044,8 @@ function renderFilters() {
     author: "回复人：" + state.author,
     target: "对象：" + state.target,
     user: "相关用户：" + state.user,
-    location: "社区：" + (SIDE_CN[state.location] || "")
+    location: "社区：" + (SIDE_CN[state.location] || ""),
+    domain: "来源：" + state.domain
   };
   const chips = [];
   const exList = data.excluded_list || (data.excluded ? [data.excluded] : []);
@@ -1504,7 +2088,8 @@ function renderFindings() {
     if (!f) return;
     const match = state.panel === f.panel && state.event === f.event
       && (f.panel === "phase" || (state.lo === f.lo && state.hi === f.hi))
-      && state.topic === f.topic && (f.token ? state.token === f.token : !state.token);
+      && state.topic === f.topic && (f.token ? state.token === f.token : !state.token)
+      && !state.domain;
     b.classList.toggle("active", match);
   });
 }
@@ -1544,6 +2129,7 @@ function render() {
   byId("phase-panel").hidden = state.panel !== "phase";
   byId("words-panel").hidden = state.panel !== "words";
   byId("replies-panel").hidden = state.panel !== "replies";
+  byId("model-panel").hidden = state.panel !== "model";
 
   const timeEl = byId("edition-date");
   timeEl.dateTime = data.dates[state.lo + 7];
@@ -1583,7 +2169,7 @@ function render() {
 
   byId("undo").disabled = !undoStack.length;
   byId("reset").disabled = JSON.stringify(state) === JSON.stringify(DEFAULT);
-  const panelNames = { overview: "讨论概览", phase: "事件前后变化", words: "同题用词与情绪", replies: "跨派别回复" };
+  const panelNames = { overview: "讨论概览", phase: "事件前后变化", words: "同题用词与情绪", replies: "跨派别回复", model: "主题与媒体源" };
   text("status", exList.length ? "已移掉 " + exList.length + " 篇热帖 · " + panelNames[state.panel] : panelNames[state.panel]);
 
   renderFindings();
@@ -1595,6 +2181,7 @@ function render() {
   if (state.panel === "phase") renderPhase();
   if (state.panel === "words") { renderEmotion(); renderWordPlot(); renderWordContext(); }
   if (state.panel === "replies") renderNetwork();
+  if (state.panel === "model") renderModelPanel();
   drawTimeline();
 }
 
@@ -1945,6 +2532,12 @@ byId("clear-author").onclick = () => commit({ author: "", target: "", user: "", 
 byId("network-more").onclick = () => data && showNetwork();
 byId("network-topics").onclick = () => data && showNetworkTopics();
 byId("pair-more").onclick = () => data && showPair(data.network.pairs[activePairIdx]);
+byId("domains-more").onclick = () => data && showDomains();
+byId("topic-brush-clear").onclick = () => { mapBrushIds = null; data && renderTopicMap(); };
+document.querySelectorAll(".color-mode-btn").forEach(b => b.onclick = () => {
+  topicColorMode = b.dataset.colorMode;
+  if (data && state.panel === "model") renderModelPanel();
+});
 byId("data-help").onclick = () => showMethodology();
 byId("close-drawer").onclick = closeDrawer;
 byId("drawer-backdrop").onclick = closeDrawer;
