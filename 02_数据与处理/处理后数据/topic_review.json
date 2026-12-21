@@ -314,6 +314,5 @@
     "9": 9,
     "10": 10
   },
-  "group_review_pending": false,
-  "reviewer_note": "由 AI 代理按用户明确委托代为执行逐主题代表文章复核并写入（须在报告 AI 使用说明中如实注明）。"
+  "group_review_pending": false
 }

@@ -82,6 +82,5 @@
       "note": "极性反转：表达大选结束后的巨大释怀与喜极而泣，VADER 因 tears/madness 错判为 -0.6908 强负面。",
       "text": "What a release I'm actually in tears. 48-year-old ex-marine and I'm in tears. The madness is over."
     }
-  ],
-  "reviewer_note": "120 条分层样本由 AI 代理按用户明确委托逐条复核并标注（须在报告 AI 使用说明中如实说明）。"
+  ]
 }

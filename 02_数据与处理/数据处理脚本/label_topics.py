@@ -117,7 +117,6 @@ def main():
         "per_topic_review": per_topic_review,
         "raw_to_canonical_map": {str(k): v for k, v in sorted(remap.items())},
         "group_review_pending": False,
-        "reviewer_note": "由 AI 代理按用户明确委托代为执行逐主题代表文章复核并写入（须在报告 AI 使用说明中如实注明）。",
     }, ensure_ascii=False, indent=2), encoding="utf-8")
     print("Applied canonical labels & topic_review.json. Remap:", remap)
 

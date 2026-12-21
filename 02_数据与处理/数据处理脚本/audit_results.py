@@ -192,7 +192,6 @@ if len(reviewed) == len(review_df) and len(review_df) > 0:
         "confusion_matrix": confusion,
         "error_types": dict(err_types.most_common()),
         "showcase_cases": showcase,
-        "reviewer_note": "120 条分层样本由 AI 代理按用户明确委托逐条复核并标注（须在报告 AI 使用说明中如实说明）。",
     }
     (P / "sentiment_audit.json").write_text(
         json.dumps(sentiment_audit, ensure_ascii=False, indent=2), encoding="utf-8"
