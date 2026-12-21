@@ -28,22 +28,22 @@
   --neu: #e5e3dd;                /* Warm Gallery Alabaster */
   --pos: #54736d;                /* Mineral Sage-Slate */
 
-  /* Diverging Shift Scale */
-  --shift-up: #3b6963;           /* Deep Mineral Pine-Slate */
-  --shift-down: #9e3834;         /* Venetian Brick */
+  /* Diverging Shift Scale (Decoupled from Party Navy / Brick Colors) */
+  --shift-up: #2d6a5f;           /* Deep Pine-Teal */
+  --shift-down: #9a6b2f;         /* Warm Ochre-Umber */
 
   /* Subtle Archival Brush & Keyword Highlight */
   --selection-bg: rgba(17, 17, 16, 0.036);
   --selection-border: #aba8a0;
   --mark-bg: #f2efe7;
 
-  /* High-Contrast Broadsheet Typography Stack (Locally Verified) */
-  --font-display: "Bodoni MT", "Baskerville Old Face", "Sitka Display", Georgia, "Times New Roman", serif;
-  --font-serif-cn: "Noto Serif SC", "STSong", "SimSun", Georgia, serif;
+  /* High-Contrast Broadsheet Typography Stack (Windows + macOS Verified) */
+  --font-display: "Bodoni MT", "Baskerville Old Face", "Baskerville", "Sitka Display", Georgia, "Times New Roman", serif;
+  --font-serif-cn: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
   --font-editorial-en: Georgia, "Palatino Linotype", "Times New Roman", serif;
-  --font-sans: "Franklin Gothic Book", "Noto Sans SC", "Microsoft YaHei", sans-serif;
-  --font-sans-mid: "Franklin Gothic Medium", "Noto Sans SC", "Microsoft YaHei", sans-serif;
-  --font-mono: Consolas, "Courier New", monospace;
+  --font-sans: "Franklin Gothic Book", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-sans-mid: "Franklin Gothic Medium", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
 
   font-family: var(--font-sans);
   font-size: 14.5px;
@@ -317,6 +317,7 @@ h1 {
   line-height: 1.24;
   letter-spacing: -0.015em;
   color: var(--ink);
+  text-wrap: balance;
 }
 .standfirst {
   margin-top: 10px;
@@ -942,7 +943,60 @@ h3 {
 }
 
 /* ─── 7. LOWER DESK 02: BEFORE VS AFTER AGENDA SHIFT ─── */
-.full-desk { padding-top: 24px; }
+.full-desk { padding-top: 22px; }
+body[data-active-panel="phase"] #upper-views {
+  grid-template-columns: 1fr;
+  border-bottom: 1px solid var(--rule);
+}
+body[data-active-panel="phase"] #upper-views .concentration {
+  display: none;
+}
+body[data-active-panel="phase"] #upper-views .col-left {
+  padding: 16px 0 14px;
+}
+body[data-active-panel="phase"] .timeline-stage,
+body[data-active-panel="phase"] #timeline-chart {
+  min-height: 195px;
+  height: 195px;
+}
+.phase-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  font-size: 12px;
+  color: var(--ink-2);
+  margin-bottom: 14px;
+}
+.phase-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.shift-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+}
+.shift-dot.up { background: var(--shift-up); }
+.shift-dot.down { background: var(--shift-down); }
+.small-sample-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--shift-down);
+  color: var(--shift-down);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.phase-table tr.selected td {
+  background: var(--surface);
+}
+.phase-table tr.selected td:first-child {
+  box-shadow: inset 2.5px 0 0 var(--ink);
+  padding-left: 8px;
+}
 .editorial-notice {
   padding: 11px 16px;
   background: var(--surface);

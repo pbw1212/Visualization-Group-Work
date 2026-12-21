@@ -1,0 +1,87 @@
+{
+  "total": 120,
+  "reviewed": 120,
+  "exact_agreement": 58,
+  "exact_agreement_rate": 0.4833,
+  "clear_total": 102,
+  "clear_agreement": 58,
+  "clear_agreement_rate": 0.5686,
+  "by_vader_class": {
+    "negative": {
+      "n": 40,
+      "agree": 31,
+      "precision": 0.775,
+      "clear_n": 38,
+      "clear_precision": 0.8158
+    },
+    "neutral": {
+      "n": 40,
+      "agree": 23,
+      "precision": 0.575,
+      "clear_n": 33,
+      "clear_precision": 0.697
+    },
+    "positive": {
+      "n": 40,
+      "agree": 4,
+      "precision": 0.1,
+      "clear_n": 31,
+      "clear_precision": 0.129
+    }
+  },
+  "confusion_matrix": {
+    "negative": {
+      "negative": 31,
+      "neutral": 6,
+      "positive": 1,
+      "mixed": 1,
+      "uncertain": 1
+    },
+    "neutral": {
+      "negative": 9,
+      "neutral": 23,
+      "positive": 1,
+      "mixed": 3,
+      "uncertain": 4
+    },
+    "positive": {
+      "negative": 18,
+      "neutral": 9,
+      "positive": 4,
+      "mixed": 7,
+      "uncertain": 2
+    }
+  },
+  "error_types": {
+    "一致": 58,
+    "制度/事实误判": 14,
+    "反讽误判": 14,
+    "混合情绪": 11,
+    "词典漏识": 10,
+    "语境不足": 7,
+    "极性反转": 6
+  },
+  "showcase_cases": [
+    {
+      "comment": "C-457ee9a40c24d7",
+      "case_type": "典型反讽/辱骂误判",
+      "community": "Liberal",
+      "vader_score": 0.4404,
+      "vader_class": "positive",
+      "human_class": "negative",
+      "note": "反讽误判：首屏代表误判案例，两次辱称“brainwashed”并骂“clown”，VADER 因 safe 误打 0.4404 正分。",
+      "text": "When you’re so brainwashed you force others to wear mask so you can feel safe while you’re wearing a mask? You’re a brainwashed clown."
+    },
+    {
+      "comment": "C-185752efa6c35b",
+      "case_type": "典型极性反转误判",
+      "community": "Liberal",
+      "vader_score": -0.6908,
+      "vader_class": "negative",
+      "human_class": "positive",
+      "note": "极性反转：表达大选结束后的巨大释怀与喜极而泣，VADER 因 tears/madness 错判为 -0.6908 强负面。",
+      "text": "What a release I'm actually in tears. 48-year-old ex-marine and I'm in tears. The madness is over."
+    }
+  ],
+  "reviewer_note": "120 条分层样本由 AI 代理按用户明确委托逐条复核并标注（须在报告 AI 使用说明中如实说明）。"
+}

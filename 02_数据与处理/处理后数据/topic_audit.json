@@ -2,29 +2,41 @@
   "candidates": [
     {
       "k": 8,
-      "error": 104.7447290190275,
+      "error": 105.05825379911958,
       "mean_best_jaccard": 1.0,
-      "mean_within_overlap": 0.004658385093167702,
-      "training_rows": 11799
+      "mean_within_overlap": 0.003105590062111801,
+      "training_rows": 11801
+    },
+    {
+      "k": 10,
+      "error": 104.78819087153991,
+      "mean_best_jaccard": 1.0,
+      "mean_within_overlap": 0.001932367149758454,
+      "training_rows": 11801
     },
     {
       "k": 12,
-      "error": 104.20322796674381,
-      "mean_best_jaccard": 1.0,
-      "mean_within_overlap": 0.0013175230566534915,
-      "training_rows": 11799
+      "error": 104.54977591504176,
+      "mean_best_jaccard": 0.7774455936220642,
+      "mean_within_overlap": 0.001976284584980237,
+      "training_rows": 11801
     },
     {
       "k": 16,
-      "error": 103.73357397433178,
-      "mean_best_jaccard": 0.9461538461538461,
-      "mean_within_overlap": 0.0018115942028985507,
-      "training_rows": 11799
+      "error": 104.15292569236294,
+      "mean_best_jaccard": 0.6273251516285572,
+      "mean_within_overlap": 0.005171277997364954,
+      "training_rows": 11801
     }
   ],
-  "selected": 12,
-  "training_size": 11799,
+  "selected": 10,
+  "training_size": 11801,
   "sampling": "per community/month/domain cap 220; community/month cap 1800; content deduplicated",
-  "cleaning": "repeated publisher sentences removed, boilerplate patterns removed, 14000-character cap",
+  "cleaning": "Washington Times TOP STORIES truncated; inline promo markers stripped; domain repeated sentences (>=max(4,3%), 20-2500 chars) and 10-word shingles (>=max(8,8%)) removed; conversational/boilerplate stop words expanded; token_pattern avoids trailing hyphens; 14000-character cap",
+  "cleaning_stats": {
+    "truncated_blocks": 515,
+    "repeated_10word_shingles": 5678,
+    "dropped_sentences": 72876
+  },
   "threshold": 0.18
 }

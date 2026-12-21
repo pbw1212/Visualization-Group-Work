@@ -8,33 +8,94 @@ SENTIMENTS = ("negative", "neutral", "positive")
 DIRECTIONS = ("", "cross", "Liberal>Conservative", "Conservative>Liberal",
               "Liberal>Liberal", "Conservative>Conservative")
 
-BIGRAM_STOP = frozenset({
-    "the","and","for","that","this","with","you","are","not","have","they","was","but","from",
-    "your","their","what","about","just","all","can","will","would","there","when","who","how",
-    "why","out","get","like","one","has","been","more","than","them","some","into","only","also",
-    "very","even","much","then","now","too","any","our","his","her","its","had","were","did",
-    "does","don","doesn","didn","isn","aren","wasn","weren","won","can't","don't","it's","that's",
-    "they're","we're","you're","i'm","i've","he's","she's","there's","what's","aren't","isn't",
-    "wouldn't","shouldn't","couldn't","didn't","doesn't","haven't","hasn't","wasn't","weren't",
-    "going","think","know","people","make","want","see","really","say","said","because","being",
-    "those","these","which","where","while","could","should","still","never","always","actually",
-    "something","anything","everything","nothing","someone","everyone","anyone","right","good","way",
-    "time","back","well","most","many","over","such","here","after","before","other","same","each",
-    "take","come","look","give","need","keep","mean","sure","doing","done","made","got","lot","try",
-    "trying","let","put","though","through","down","around","every","since","without","another",
-    "better","hour","long","thing","things","yeah","yes","isn","aren","wasn","weren","didn"
+# Embedded standard English stop words (mirrors sklearn ENGLISH_STOP_WORDS)
+# so the serving runtime has zero scikit-learn dependency.
+ENGLISH_STOP_BASE = frozenset({
+    "a", "about", "above", "across", "after", "afterwards", "again", "against", "all",
+    "almost", "alone", "along", "already", "also", "although", "always", "am", "among",
+    "amongst", "amoungst", "amount", "an", "and", "another", "any", "anyhow", "anyone",
+    "anything", "anyway", "anywhere", "are", "around", "as", "at", "back", "be", "became",
+    "because", "become", "becomes", "becoming", "been", "before", "beforehand", "behind",
+    "being", "below", "beside", "besides", "between", "beyond", "bill", "both", "bottom",
+    "but", "by", "call", "can", "cannot", "cant", "co", "con", "could", "couldnt", "cry",
+    "de", "describe", "detail", "do", "done", "down", "due", "during", "each", "eg", "eight",
+    "either", "eleven", "else", "elsewhere", "empty", "enough", "etc", "even", "ever",
+    "every", "everyone", "everything", "everywhere", "except", "few", "fifteen", "fifty",
+    "fill", "find", "fire", "first", "five", "for", "former", "formerly", "forty", "found",
+    "four", "from", "front", "full", "further", "get", "give", "go", "had", "has", "hasnt",
+    "have", "he", "hence", "her", "here", "hereafter", "hereby", "herein", "hereupon", "hers",
+    "herself", "him", "himself", "his", "how", "however", "hundred", "i", "ie", "if", "in",
+    "inc", "indeed", "interest", "into", "is", "it", "its", "itself", "keep", "last",
+    "latter", "latterly", "least", "less", "ltd", "made", "many", "may", "me", "meanwhile",
+    "might", "mill", "mine", "more", "moreover", "most", "mostly", "move", "much", "must",
+    "my", "myself", "name", "namely", "neither", "never", "nevertheless", "next", "nine",
+    "no", "nobody", "none", "noone", "nor", "not", "nothing", "now", "nowhere", "of", "off",
+    "often", "on", "once", "one", "only", "onto", "or", "other", "others", "otherwise", "our",
+    "ours", "ourselves", "out", "over", "own", "part", "per", "perhaps", "please", "put",
+    "rather", "re", "same", "see", "seem", "seemed", "seeming", "seems", "serious", "several",
+    "she", "should", "show", "side", "since", "sincere", "six", "sixty", "so", "some",
+    "somehow", "someone", "something", "sometime", "sometimes", "somewhere", "still", "such",
+    "system", "take", "ten", "than", "that", "the", "their", "them", "themselves", "then",
+    "thence", "there", "thereafter", "thereby", "therefore", "therein", "thereupon", "these",
+    "they", "thick", "thin", "third", "this", "those", "though", "three", "through",
+    "throughout", "thru", "thus", "to", "together", "too", "top", "toward", "towards",
+    "twelve", "twenty", "two", "un", "under", "until", "up", "upon", "us", "very", "via",
+    "was", "we", "well", "were", "what", "whatever", "when", "whence", "whenever", "where",
+    "whereafter", "whereas", "whereby", "wherein", "whereupon", "wherever", "whether",
+    "which", "while", "whither", "who", "whoever", "whole", "whom", "whose", "why", "will",
+    "with", "within", "without", "would", "yet", "you", "your", "yours", "yourself",
+    "yourselves",
 })
-WORD_RE = re.compile(r"[a-z]+(?:'[a-z]+)?")
+
+EXTRA_COMMENT_STOP = frozenset({
+    # Contractions (with and without apostrophes)
+    "don't", "dont", "don", "doesn't", "doesnt", "doesn", "didn't", "didnt", "didn",
+    "can't", "cant", "won't", "wont", "isn't", "isnt", "isn", "aren't", "arent", "aren",
+    "wasn't", "wasnt", "wasn", "weren't", "werent", "weren", "wouldn't", "wouldnt", "wouldn",
+    "shouldn't", "shouldnt", "shouldn", "couldn't", "couldnt", "couldn", "haven't", "havent",
+    "haven", "hasn't", "hasnt", "hasn", "it's", "that's", "thats", "there's", "what's",
+    "who's", "he's", "she's", "i'm", "i've", "ive", "i'll", "i'd", "you're", "youre",
+    "you've", "you'll", "they're", "they've", "we're", "we've", "let's",
+    # High-frequency conversational / auxiliary / filler tokens
+    "does", "did", "just", "really", "actually", "going", "gonna", "think", "know",
+    "people", "make", "made", "want", "say", "said", "like", "time", "way", "thing",
+    "things", "good", "right", "got", "get", "let", "look", "come", "need", "sure",
+    "lot", "try", "trying", "doing", "done", "yeah", "yes", "pretty", "maybe",
+    "probably", "mean", "better", "long", "hour", "fuck", "fucking", "fucked",
+    "shit", "shitty", "user",
+})
+
+UNIGRAM_STOP = ENGLISH_STOP_BASE | EXTRA_COMMENT_STOP
+TOKEN_RE = re.compile(r"[a-z]{3,}(?:'[a-z]+)?")
+VULGAR_RE = re.compile(r"\b(?:fuck(?:ing|ed|s)?|shit(?:ty)?|bitch|cunt|asshole)\b", re.I)
+
+
+def _content_words(text):
+    return [w for w in TOKEN_RE.findall(str(text).lower()) if w not in UNIGRAM_STOP]
+
+
+def extract_unigrams(text):
+    """Canonical unigram tokenizer shared by dataset build and serving."""
+    return sorted(set(_content_words(text)))
 
 
 def extract_bigrams(text):
-    words = WORD_RE.findall(str(text).lower())
-    return {
-        f"{words[i]} {words[i+1]}"
-        for i in range(len(words) - 1)
-        if len(words[i]) >= 3 and len(words[i+1]) >= 3
-        and words[i] not in BIGRAM_STOP and words[i+1] not in BIGRAM_STOP
-    }
+    """Canonical contiguous bigram extractor shared by dataset build and serving."""
+    raw = TOKEN_RE.findall(str(text).lower())
+    return sorted({
+        f"{raw[i]} {raw[i + 1]}"
+        for i in range(len(raw) - 1)
+        if raw[i] not in UNIGRAM_STOP and raw[i + 1] not in UNIGRAM_STOP
+    })
+
+
+def is_canonical_unigram(token):
+    return bool(" " not in token and TOKEN_RE.fullmatch(token) and token not in UNIGRAM_STOP)
+
+
+def is_canonical_bigram(token):
+    parts = token.split(" ")
+    return len(parts) == 2 and all(is_canonical_unigram(p) for p in parts)
 
 
 def phrase_pattern(token):
@@ -43,7 +104,12 @@ def phrase_pattern(token):
 
 def token_mask(records, token):
     if " " not in token:
-        return records.token_set.map(lambda words: token in words).astype(bool)
+        if is_canonical_unigram(token):
+            return records.token_set.map(lambda words: token in words).astype(bool)
+        pat = phrase_pattern(token)
+        return records.text.map(lambda s: bool(pat.search(str(s)))).astype(bool)
+    if is_canonical_bigram(token) and "bigram_set" in records.columns:
+        return records.bigram_set.map(lambda bgs: token in bgs).astype(bool)
     pat = phrase_pattern(token)
     return records.text.map(lambda s: bool(pat.search(str(s)))).astype(bool)
 
@@ -67,14 +133,14 @@ def classify(edges, threshold):
         for role in ("source", "target"):
             result[role + "_group"] = [
                 classified_group(l, c, threshold, g)
-                for l, c, g in zip(result[role+"_l"], result[role+"_c"], result[role+"_group"])
+                for l, c, g in zip(result[role + "_l"], result[role + "_c"], result[role + "_group"])
             ]
     result["eligible"] = result.selected & result.source_group.isin(SIDES) & result.target_group.isin(SIDES)
     result["cross"] = result.eligible & (result.source_group != result.target_group)
     return result
 
 
-def select_edges(edges, location="", direction="", author="", target=""):
+def select_edges(edges, location="", direction="", author="", target="", user=""):
     result = edges[edges.eligible]
     if location:
         result = result[result.community == location]
@@ -87,13 +153,15 @@ def select_edges(edges, location="", direction="", author="", target=""):
         result = result[result.source == author]
     if target:
         result = result[result.target == target]
+    if user:
+        result = result[(result.source == user) | (result.target == user)]
     return result
 
 
-def filter_comments(records, edges, token="", sentiment="", location="", direction="", author="", target=""):
+def filter_comments(records, edges, token="", sentiment="", location="", direction="", author="", target="", user=""):
     result = records
-    if location or direction or author or target:
-        permitted = select_edges(edges, location, direction, author, target)
+    if location or direction or author or target or user:
+        permitted = select_edges(edges, location, direction, author, target, user)
         result = result[result.comment.isin(permitted.comment)]
     if sentiment:
         result = result[result.sentiment_class == sentiment]
@@ -142,12 +210,13 @@ def _rank_terms(records, before, col_name, min_total, min_authors, pin_match):
     rows = sorted((r for r in rows if r["qualified"]), key=lambda r: (-abs(r["z"]), r["word"]))
     selected = None
     if pin_match:
-        if " " in pin_match:
+        canonical = is_canonical_bigram(pin_match) if " " in pin_match else is_canonical_unigram(pin_match)
+        if canonical and pin_match in authors:
+            selected = item(pin_match)
+        else:
             cur_c = [int(token_mask(records[records.community == s], pin_match).sum()) for s in SIDES]
             old_c = [int(token_mask(before[before.community == s], pin_match).sum()) for s in SIDES]
             selected = item(pin_match, cur_c, old_c)
-        else:
-            selected = item(pin_match)
         display = [selected] + [r for r in rows if r["word"] != pin_match][:9]
     else:
         display = rows[:10]
@@ -187,7 +256,7 @@ def sentiments(records, before):
 
 
 def concordance(records, side, token):
-    """Read true snippets containing the selected token or phrase, preserving full text."""
+    """Read true snippets containing the selected token or phrase with unbiased ordering."""
     cohort = records.loc[(records.community == side) & token_mask(records, token)]
     pattern = phrase_pattern(token)
     matches = []
@@ -200,8 +269,8 @@ def concordance(records, side, token):
             snippet = ("…" if start else "") + full[start:end] + ("…" if end < len(full) else "")
         else:
             snippet = full[:165] + ("…" if len(full) > 165 else "")
-        preferred = 0 if token == "term" and "term limits" in full.lower() else 1
-        matches.append((preferred, abs(len(full) - 135), row.comment, {
+        vulgar = 1 if VULGAR_RE.search(full) else 0
+        matches.append((vulgar, abs(len(full) - 135), row.comment, {
             "text": snippet, "full": full, "date": row.date, "thread": row.thread,
             "topic": int(row.topic), "sentiment": str(row.sentiment_class),
             "highlight": token if m else "",
@@ -209,7 +278,27 @@ def concordance(records, side, token):
     return [r[-1] for r in sorted(matches, key=lambda r: r[:3])[:12]]
 
 
-def network_metrics(edges, location, direction, author, target, comment_index, topic_rows):
+def _funnel_stats(frame):
+    total = len(frame)
+    sampled = frame[frame.selected]
+    unsampled = total - len(sampled)
+    unfetched = int((sampled.source_group.isin(["unfetched"]) | sampled.target_group.isin(["unfetched"])).sum())
+    eligible = int((sampled.eligible).sum())
+    rem = sampled[~sampled.eligible & ~sampled.source_group.isin(["unfetched"]) & ~sampled.target_group.isin(["unfetched"])]
+    insufficient = int((rem.source_group.eq("insufficient") | rem.target_group.eq("insufficient")).sum())
+    mixed = int(len(rem) - insufficient)
+    return {
+        "all": total,
+        "sampled": int(len(sampled)),
+        "unsampled": int(unsampled),
+        "unfetched": unfetched,
+        "eligible": eligible,
+        "insufficient": insufficient,
+        "mixed": mixed,
+    }
+
+
+def network_metrics(edges, location, direction, author, target, comment_index, topic_rows, user=""):
     eligible = edges[edges.eligible]
     scoped = eligible if not location else eligible[eligible.community == location]
     scoped_all = edges if not location else edges[edges.community == location]
@@ -221,7 +310,11 @@ def network_metrics(edges, location, direction, author, target, comment_index, t
         "all": int((edges.community == side).sum()),
         "sampled": int((edges.selected & (edges.community == side)).sum()),
     } for side in SIDES}
-    chosen = select_edges(edges, location, direction or "cross", author, target)
+    funnel = {
+        "total": _funnel_stats(scoped_all),
+        "communities": {side: _funnel_stats(edges[edges.community == side]) for side in SIDES},
+    }
+    chosen = select_edges(edges, location, direction or "cross", author, target, user)
     ranking = sorted([
         {"id": str(uid), "n": len(g), "others": int(g.target.nunique()), "threads": int(g.thread.nunique()),
          "group": str(g.source_group.iloc[0])}
@@ -230,7 +323,6 @@ def network_metrics(edges, location, direction, author, target, comment_index, t
     for i, row in enumerate(ranking):
         row["rank"] = i + 1 if i == 0 or row["n"] != ranking[i - 1]["n"] else ranking[i - 1]["rank"]
 
-    # Build user nodes with history metadata for the interactive network visualization
     node_map = {}
     for row in chosen.itertuples():
         if row.source not in node_map:
@@ -274,8 +366,8 @@ def network_metrics(edges, location, direction, author, target, comment_index, t
         terms.update(comment_index[row.comment]["token_set"])
     return {
         "matrix": matrix, "eligible": len(scoped), "cross": len(cross), "all": len(scoped_all),
-        "sampled": int(scoped_all.selected.sum()), "communities": grouped, "ranking": ranking,
-        "nodes": nodes, "pairs": pair_rows, "selected": len(chosen),
+        "sampled": int(scoped_all.selected.sum()), "communities": grouped, "funnel": funnel,
+        "ranking": ranking, "nodes": nodes, "pairs": pair_rows, "selected": len(chosen),
         "unique_directions": len(dedup), "unique_cross_directions": int(dedup.cross.sum()),
         "unique_cross_pairs": len({(r.thread, *sorted((r.source, r.target))) for r in cross.itertuples()}),
         "topics": topic_rows,

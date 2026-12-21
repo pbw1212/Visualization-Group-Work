@@ -1,0 +1,12 @@
+.git
+__pycache__
+*.py[cod]
+.DS_Store
+02_数据与处理/原始数据与档案
+02_数据与处理/处理后数据/articles.parquet
+02_数据与处理/处理后数据/articles_topics.parquet
+02_数据与处理/处理后数据/topic_model.joblib
+03_可视分析系统/验证脚本
+04_分析结果与验证
+05_设计与实施说明
+01_老师原始资料

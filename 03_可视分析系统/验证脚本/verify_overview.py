@@ -1,7 +1,6 @@
-"""Independent API and real-browser checks for the working first screen."""
+"""Independent API and real-browser checks for the overview and weighted metrics."""
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlparse, urlencode
 from itertools import product
 import json
 import random
@@ -24,6 +23,16 @@ with duckdb.connect() as db:
     shares = db.read_parquet(str(DATA / "shares.parquet")).df()
 
 
+def launch_browser(p):
+    """Cross-platform Playwright launch: msedge -> chrome -> bundled chromium."""
+    for channel in ("msedge", "chrome"):
+        try:
+            return p.chromium.launch(channel=channel, headless=True)
+        except Exception:
+            continue
+    return p.chromium.launch(headless=True)
+
+
 def query(**params):
     response = session.get(URL + "/api/view", params=params, timeout=10)
     response.raise_for_status()
@@ -39,6 +48,10 @@ assert removed["counts"]["Conservative"] == {"comments": 157, "authors": 90, "th
 assert removed["timeline"]["current"]["Conservative"][8] == 105
 assert next(t for t in removed["topics"] if t["id"] == 4)["Conservative"] == 74
 assert query(metric="shares")["timeline"] == query(metric="shares", exclude=hot)["timeline"]
+# Weighted metric must drop strictly when a hot Conservative post is removed.
+w_before = query(metric="weighted")["timeline"]["current"]["Conservative"][7]
+w_after = query(metric="weighted", exclude=hot)["timeline"]["current"]["Conservative"][7]
+assert w_before > w_after > 0, (w_before, w_after)
 
 
 def check_case(event, lo, hi, topic, metric, side, exclude):
@@ -57,14 +70,19 @@ def check_case(event, lo, hi, topic, metric, side, exclude):
         assert result["counts"][community] == {
             "comments": len(cohort), "authors": cohort.author.nunique(), "threads": cohort.thread.nunique()
         }
+        assert result["weighted_counts"][community] == int(round(float(cohort.weight.sum())))
         expected = []
         for day in range(-7, 8):
             day_data = timeline[(timeline.community == community) & (timeline.offset == day)]
             if metric == "shares" and day not in set(source_shares.offset):
                 expected.append(None)
+            elif metric == "authors":
+                expected.append(int(day_data.author.nunique()))
+            elif metric == "weighted":
+                expected.append(int(round(float(day_data.weight.sum()))))
             else:
-                expected.append(day_data.author.nunique() if metric == "authors" else len(day_data))
-        assert result["timeline"]["current"][community] == expected
+                expected.append(len(day_data))
+        assert result["timeline"]["current"][community] == expected, (event, lo, hi, topic, metric, community)
         total = sum(t[community] for t in result["topics"])
         assert total == result["topic_totals"][community]
         for sample in result["examples"][community]:
@@ -80,19 +98,19 @@ randomizer = random.Random(42)
 api_cases = 0
 for event in meta["events"]:
     event_hot = query(event=event)["selected"]["id"]
-    for metric in ["comments", "shares", "authors"]:
-        for lo,hi in [(0,0),(-7,7),(-7,-7),(7,7),(-2,3)]:
+    for metric in ["comments", "weighted", "shares", "authors"]:
+        for lo, hi in [(0, 0), (-7, 7), (-7, -7), (7, 7), (-2, 3)]:
             for exclude in ["", event_hot]:
-                check_case(event, lo, hi, randomizer.choice([-1,*topic_ids]), metric,
+                check_case(event, lo, hi, randomizer.choice([-1, *topic_ids]), metric,
                            randomizer.choice(SIDES), exclude)
                 api_cases += 1
-    # Ensure every topic, including empty combinations, can be selected.
     for topic in topic_ids:
         check_case(event, 0, 0, topic, "comments", "Liberal", "")
         api_cases += 1
-assert session.get(URL+"/api/view", params={"lo":8}).status_code == 400
-assert session.get(URL+"/api/view", params={"event":"capitol","exclude":hot}).status_code == 400
-assert session.get(URL+"/api/view", params={"topic":99}).status_code == 400
+
+assert session.get(URL + "/api/view", params={"lo": 8}).status_code == 400
+assert session.get(URL + "/api/view", params={"event": "capitol", "exclude": hot}).status_code == 400
+assert session.get(URL + "/api/view", params={"topic": 99}).status_code == 400
 
 
 def browser_state(page):
@@ -107,123 +125,128 @@ def ready(page):
 def changed(page, **expected):
     page.wait_for_function(
         """expected=>Object.entries(expected).every(([k,v])=>(new URLSearchParams(location.search).get(k)||'')===v) && !document.querySelector('#status').textContent.includes('正在更新')""",
-        arg={k:str(v) for k,v in expected.items()},
+        arg={k: str(v) for k, v in expected.items()},
     )
     ready(page)
 
 
 def count(page, expected):
-    assert page.locator("#comment-total").inner_text().replace(",","") == str(expected)
+    assert page.locator("#comment-total").inner_text().replace(",", "") == str(expected)
 
 
 def dates(page, lo, hi, side="Conservative"):
     box = page.locator("#timeline-chart").bounding_box()
-    step = (box["width"] - 54) / 15
+    step = (box["width"] - 60) / 15
     y = box["y"] + 24 + (box["height"] - 52) * (.72 if side == "Conservative" else .25)
-    x1 = box["x"] + 44 + step * (lo + 7.5)
-    x2 = box["x"] + 44 + step * (hi + 7.5)
-    page.mouse.move(x1,y)
+    x1 = box["x"] + 50 + step * (lo + 7.5)
+    x2 = box["x"] + 50 + step * (hi + 7.5)
+    page.mouse.move(x1, y)
     page.mouse.down()
-    page.mouse.move(x2,y,steps=7)
+    page.mouse.move(x2, y, steps=7)
     page.mouse.up()
 
 
-def bounds(page,w,h):
-    size=page.evaluate("({w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight})")
+def bounds(page, w, h):
+    size = page.evaluate("({w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight})")
     assert size["w"] <= w, size
     assert page.locator("#toggle").bounding_box()["y"] + page.locator("#toggle").bounding_box()["height"] < page.locator("#overview-panel").bounding_box()["y"]
 
 
 browser_checks = []
 with sync_playwright() as p:
-    browser=p.chromium.launch(channel="msedge",headless=True)
-    for w,h in [(1366,768),(1440,900)]:
-        page=browser.new_page(viewport={"width":w,"height":h})
-        errors=[]
-        page.on("pageerror",lambda err:errors.append(str(err)))
+    browser = launch_browser(p)
+    for w, h in [(1366, 768), (1440, 900)]:
+        page = browser.new_page(viewport={"width": w, "height": h})
+        errors = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
         page.goto(URL)
         ready(page)
-        count(page,579);bounds(page,w,h)
-        if w==1440: page.screenshot(path=str(OUT/"01_讨论概览.png"), full_page=True)
+        count(page, 579); bounds(page, w, h)
+        if w == 1440: page.screenshot(path=str(OUT / "01_讨论概览.png"), full_page=True)
         page.locator("#toggle").click()
-        changed(page,exclude=hot);count(page,157);bounds(page,w,h)
-        if w==1440: page.screenshot(path=str(OUT/"02_概览移除热帖.png"), full_page=True)
-        dates(page,1,1)
-        changed(page,lo="1",hi="1",exclude=hot)
-        count(page,105)
-        dates(page,-2,2)
-        changed(page,lo="-2",hi="2",exclude=hot)
-        expected=query(lo=-2,hi=2,exclude=hot)["counts"]["Conservative"]["comments"]
-        count(page,expected);bounds(page,w,h)
+        changed(page, exclude=hot); count(page, 157); bounds(page, w, h)
+        if w == 1440: page.screenshot(path=str(OUT / "02_概览移除热帖.png"), full_page=True)
+        dates(page, 1, 1)
+        changed(page, lo="1", hi="1", exclude=hot)
+        count(page, 105)
+        dates(page, -2, 2)
+        changed(page, lo="-2", hi="2", exclude=hot)
+        expected = query(lo=-2, hi=2, exclude=hot)["counts"]["Conservative"]["comments"]
+        count(page, expected); bounds(page, w, h)
         page.locator("#all-dates").click()
-        changed(page,lo="-7",hi="7",exclude=hot)
-        count(page,query(lo=-7,hi=7,exclude=hot)["counts"]["Conservative"]["comments"])
+        changed(page, lo="-7", hi="7", exclude=hot)
+        count(page, query(lo=-7, hi=7, exclude=hot)["counts"]["Conservative"]["comments"])
+        page.locator('[data-metric="weighted"]').click()
+        changed(page, metric="weighted", exclude=hot)
+        assert "加权估算" in page.locator("#timeline-note").inner_text()
         page.locator('[data-metric="shares"]').click()
-        changed(page,metric="shares",exclude=hot)
+        changed(page, metric="shares", exclude=hot)
         assert "无记录" in page.locator("#timeline-note").inner_text()
         page.locator('[data-metric="authors"]').click()
-        changed(page,metric="authors",exclude=hot)
-        page.locator("#scale-toggle").click();changed(page,same="1")
+        changed(page, metric="authors", exclude=hot)
+        page.locator("#scale-toggle").click(); changed(page, same="1")
         page.locator("#all-topics").click()
         page.locator("#drawer-content .detail-row").filter(has_text="选举与计票").click()
-        changed(page,topic="4",exclude=hot)
-        count(page,query(lo=-7,hi=7,topic=4,exclude=hot)["counts"]["Conservative"]["comments"])
-        page.locator('.side-btn[data-side="Liberal"]').click();changed(page,side="Liberal")
-        page.locator("#restore-excluded").click();changed(page,exclude="")
-        page.locator("#undo").click();changed(page,exclude=hot)
-        # Verify consecutive multi-thread exclusion works cleanly on Election Day.
-        page.locator("#reset").click();changed(page,event="",exclude="",metric="",same="",side="",topic="",inspect="")
-        page.locator("#toggle").click();changed(page,exclude=hot);count(page,157)
+        changed(page, topic="4", exclude=hot)
+        count(page, query(lo=-7, hi=7, topic=4, exclude=hot)["counts"]["Conservative"]["comments"])
+        page.locator('.side-btn[data-side="Liberal"]').click(); changed(page, side="Liberal")
+        page.locator("#restore-excluded").click(); changed(page, exclude="")
+        page.locator("#undo").click(); changed(page, exclude=hot)
+        page.locator("#reset").click(); changed(page, event="", exclude="", metric="", same="", side="", topic="", inspect="")
+        page.locator("#toggle").click(); changed(page, exclude=hot); count(page, 157)
         second_hot = query(exclude=hot)["selected"]["id"]
-        page.locator("#toggle").click();changed(page,exclude=f"{hot},{second_hot}")
-        assert int(page.locator("#comment-total").inner_text().replace(",","")) == query(exclude=f"{hot},{second_hot}")["counts"]["Conservative"]["comments"]
-        page.locator("#restore-excluded").click();changed(page,exclude="")
-        page.locator("#toggle").click();changed(page,exclude=hot)
-        page.reload();ready(page);assert browser_state(page)["exclude"]==hot
-        page.context.grant_permissions(["clipboard-read","clipboard-write"],origin=URL)
+        page.locator("#toggle").click(); changed(page, exclude=f"{hot},{second_hot}")
+        assert int(page.locator("#comment-total").inner_text().replace(",", "")) == query(exclude=f"{hot},{second_hot}")["counts"]["Conservative"]["comments"]
+        page.locator("#restore-excluded").click(); changed(page, exclude="")
+        page.locator("#toggle").click(); changed(page, exclude=hot)
+        page.reload(); ready(page); assert browser_state(page)["exclude"] == hot
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=URL)
         page.locator("#copy-link").click()
         page.wait_for_function("document.querySelector('#status').textContent==='当前页面链接已复制'")
-        assert page.evaluate("navigator.clipboard.readText()")==page.url
+        assert page.evaluate("navigator.clipboard.readText()") == page.url
         page.locator('[data-event="capitol"]').click()
-        changed(page,event="capitol",exclude="",topic="",lo="",hi="")
+        changed(page, event="capitol", exclude="", topic="", lo="", hi="")
         page.locator("#show-posts").click()
-        post=page.locator("#drawer-content .detail-row").first
-        post.click();ready(page)
+        post = page.locator("#drawer-content .detail-row").first
+        post.click(); ready(page)
         page.wait_for_function("new URLSearchParams(location.search).has('inspect')")
         assert "正在查看的帖子" in page.locator("#lead-post-status").inner_text()
         page.locator("#more-comments").click()
         assert page.locator("#drawer").is_visible()
         page.locator("#close-drawer").click()
         page.locator("#reset").click()
-        changed(page,event="",exclude="",metric="",same="",side="",topic="",inspect="")
-        count(page,579)
+        changed(page, event="", exclude="", metric="", same="", side="", topic="", inspect="")
+        count(page, 579)
         page.locator("#timeline-chart").focus()
         page.keyboard.press("Shift+ArrowLeft")
-        changed(page,lo="-1")
+        changed(page, lo="-1")
         page.keyboard.press("Shift+ArrowLeft")
-        changed(page,lo="-2")
-        page.locator("#reset").click();changed(page,lo="",hi="")
-        # Click the top thread segment in the dynamic concentration ribbon.
+        changed(page, lo="-2")
+        page.locator("#reset").click(); changed(page, lo="", hi="")
         page.locator("#groups-strip .strip-seg").first.click()
-        changed(page,inspect=hot)
+        changed(page, inspect=hot)
         assert "正在查看的帖子" in page.locator("#lead-post-status").inner_text()
-        page.locator("#reset").click();changed(page,inspect="")
-        # Zero sample group: Conservative on November 10.
-        dates(page,7,7);changed(page,lo="7",hi="7");count(page,0)
+        page.locator("#reset").click(); changed(page, inspect="")
+        dates(page, 7, 7); changed(page, lo="7", hi="7"); count(page, 0)
         assert page.locator("#toggle").is_disabled()
-        bounds(page,w,h)
-        page.locator("#reset").click();changed(page,lo="",hi="")
-        for event,side,span,topic in product(meta["events"], SIDES, [(0,0),(-7,7),(7,7)], [-1,2]):
-            page.goto(URL+"/?"+urlencode(dict(event=event,side=side,lo=span[0],hi=span[1],topic=topic)))
+        bounds(page, w, h)
+        page.locator("#reset").click(); changed(page, lo="", hi="")
+        for event, side, span, topic in product(meta["events"], SIDES, [(0, 0), (-7, 7), (7, 7)], [-1, 2]):
+            page.goto(URL + "/?" + urlencode(dict(event=event, side=side, lo=span[0], hi=span[1], topic=topic)))
             ready(page)
-            bounds(page,w,h)
-        assert not errors,errors
-        browser_checks.append(f"{w}x{h}: 日期选择、拖选、移除、恢复、话题、社区、两个指标、同轴、撤销、URL恢复、复制链接、事件切换、帖子点选、原句、键盘、空样本全部通过；24 种组合布局无横向溢出")
+            bounds(page, w, h)
+        assert not errors, errors
+        browser_checks.append(f"{w}x{h}: 日期选择、拖选、多帖移除、恢复、话题、社区、四指标(含加权)、同轴、撤销、URL恢复、复制链接、事件切换、帖子点选、原句、键盘、空样本全部通过；24 种组合布局无横向溢出")
         page.close()
     browser.close()
 
-report={"api_cases":api_cases,"invalid_parameter_checks":3,"browser":browser_checks,
-        "default":{"comments":579,"authors":280,"threads":12},
-        "removed":{"comments":157,"authors":90,"threads":11}}
-(RECORDS/"概览回归.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
-print(json.dumps(report,ensure_ascii=False,indent=2))
+report = {
+    "api_cases": api_cases,
+    "invalid_parameter_checks": 3,
+    "browser": browser_checks,
+    "default": {"comments": 579, "authors": 280, "threads": 12},
+    "removed": {"comments": 157, "authors": 90, "threads": 11},
+    "weighted_election_day_conservative": {"before": w_before, "after": w_after},
+}
+(RECORDS / "概览回归.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+print(json.dumps(report, ensure_ascii=False, indent=2))

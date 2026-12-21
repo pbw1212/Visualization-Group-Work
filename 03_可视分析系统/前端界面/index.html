@@ -94,6 +94,7 @@
             <div class="chart-controls">
               <div class="metrics" role="group" aria-label="切换统计口径">
                 <button data-metric="comments" class="chosen" type="button" aria-pressed="true">评论数</button>
+                <button data-metric="weighted" type="button" aria-pressed="false">加权估算</button>
                 <button data-metric="shares" type="button" aria-pressed="false">新闻分享帖</button>
                 <button data-metric="authors" type="button" aria-pressed="false">发言人数</button>
               </div>
@@ -240,6 +241,11 @@
           </div>
         </div>
         <div id="phase-notice" class="editorial-notice" hidden></div>
+        <div class="phase-legend">
+          <span><i class="shift-dot up" aria-hidden="true"></i> 占比上升（松绿）</span>
+          <span><i class="shift-dot down" aria-hidden="true"></i> 占比下降（赭褐）</span>
+          <span class="dim">与上方时间线共享事件/剔除状态 · 点击任意话题行带入全窗口分析 →</span>
+        </div>
         <div id="phase-grid" class="phase-grid"></div>
         <div class="chart-foot">
           <span>事件日不计入 · 按变动幅度降序 · 点击话题返回全窗口细查</span>

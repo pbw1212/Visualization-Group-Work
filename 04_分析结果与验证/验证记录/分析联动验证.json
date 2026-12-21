@@ -1,10 +1,11 @@
 {
-  "reply_api_cases": 104,
+  "reply_api_cases": 105,
   "word_api_cases": 72,
-  "invalid_conditions": 5,
+  "bigram_api_cases": 10,
+  "invalid_conditions": 6,
   "browser": [
-    "1366×768：文本、回复、方向与用户联动，固定词前后对照，事件前后独立面板、阈值、空样本、未归类、重置和网址恢复通过；16 组边界版面无横向溢出",
-    "1440×900：文本、回复、方向与用户联动，固定词前后对照，事件前后独立面板、阈值、空样本、未归类、重置和网址恢复通过；16 组边界版面无横向溢出"
+    "1366×768：文本/双词短语(URL持久化)、双派移除动态标题、紧凑时间线+sym=1持久化、接收者节点user筛选、无停用词噪声、阈值、空样本、重置与16组边界版面全部通过",
+    "1440×900：文本/双词短语(URL持久化)、双派移除动态标题、紧凑时间线+sym=1持久化、接收者节点user筛选、无停用词噪声、阈值、空样本、重置与16组边界版面全部通过"
   ],
   "term": {
     "before": [
@@ -15,8 +16,16 @@
       3,
       4
     ],
-    "rate_before": 83.5,
-    "rate_after": 17.2
+    "sizes_before": [
+      465,
+      610
+    ],
+    "sizes_after": [
+      465,
+      231
+    ],
+    "rate_before": 83.6,
+    "rate_after": 17.3
   },
   "election_cross": {
     "Liberal": "9/18",
@@ -27,6 +36,7 @@
     "Liberal": "10/72",
     "Conservative": "0/234"
   },
+  "receive_only_node_verified": "U-053e8d9287",
   "small_denominator": {
     "topic": 9,
     "before": "3/3",

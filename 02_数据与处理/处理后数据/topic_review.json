@@ -1,133 +1,319 @@
 {
-  "review": "Five high-weight representative article excerpts per component inspected by AI assistant. Topics 11 and 12 were dominated by later site recommendations and repeated publisher snippets. Assignments are conservatively mapped to unclassified. Topic 1 is broad commentary.",
-  "rejected": [
-    {
-      "id": 11,
-      "name": "laundrie / petito",
-      "words": [
-        "laundrie",
-        "petito",
-        "murdaugh",
-        "zoe kravitz",
-        "kravitz",
-        "zoe",
-        "laundrie issued",
-        "laundrie family",
-        "family laundrie",
-        "petito family",
-        "petito saying",
-        "difficult petito",
-        "saying understandably",
-        "statement gabby"
-      ],
-      "representatives": [
-        {
-          "article_id": "C-145797",
-          "date": "2020-09-12",
-          "community": "Conservative",
-          "excerpt": "Former New York City Mayor Rudy Giuliani told reporters that the recorded reading of the names of the victims of 9/11 is \"disgraceful\" and called it \"part of the movement of denial.\" (Sept. 11) Zoë Kravitz and Channing Tatum have been spotted spending time together all around New York City over the past few weeks Stars like Kendall Jenner and Zoë Kravitz dared to bare in crystals, lace, and little else as they walked the Met Gala red carpet. An attorney for Brian Laundrie issued a statement about Gabby Petito, saying, \"This is understandably an",
-          "domain": "yahoo"
-        },
-        {
-          "article_id": "C-147649",
-          "date": "2020-09-24",
-          "community": "Conservative",
-          "excerpt": "\"Blackout\" author Candace Owens and Project 21 co-chair Horace Cooper discussing growing unrest on \"The Ingraham Angle.\" Zoë Kravitz and Channing Tatum have been spotted spending time together all around New York City over the past few weeks Stars like Kendall Jenner and Zoë Kravitz dared to bare in crystals, lace, and little else as they walked the Met Gala red carpet. An attorney for Brian Laundrie issued a statement about Gabby Petito, saying, \"This is understandably an extremely difficult time for both the Petito family and the Laundrie fam",
-          "domain": "yahoo"
-        },
-        {
-          "article_id": "C-146495",
-          "date": "2020-09-16",
-          "community": "Conservative",
-          "excerpt": "Darren Beattie, Revolver News, joins ‘Tucker Carlson Tonight.’ Zoë Kravitz and Channing Tatum have been spotted spending time together all around New York City over the past few weeks Stars like Kendall Jenner and Zoë Kravitz dared to bare in crystals, lace, and little else as they walked the Met Gala red carpet. An attorney for Brian Laundrie issued a statement about Gabby Petito, saying, \"This is understandably an extremely difficult time for both the Petito family and the Laundrie family.\" Former UGA kicker Rodrigo Blankenship posts hilariou",
-          "domain": "yahoo"
-        },
-        {
-          "article_id": "C-151950",
-          "date": "2020-10-20",
-          "community": "Conservative",
-          "excerpt": "'Hillbilly Elegy' author J.D. Vance responds to suggestion on 'Tucker Carlson Tonight' Zoë Kravitz and Channing Tatum have been spotted spending time together all around New York City over the past few weeks Stars like Kendall Jenner and Zoë Kravitz dared to bare in crystals, lace, and little else as they walked the Met Gala red carpet. An attorney for Brian Laundrie issued a statement about Gabby Petito, saying, \"This is understandably an extremely difficult time for both the Petito family and the Laundrie family.\" Former UGA kicker Rodrigo Bl",
-          "domain": "yahoo"
-        },
-        {
-          "article_id": "C-149918",
-          "date": "2020-10-08",
-          "community": "Conservative",
-          "excerpt": "White House COVID advisor tells 'The Ingraham Angle' lockdowns are a 'luxury of the rich.' Zoë Kravitz and Channing Tatum have been spotted spending time together all around New York City over the past few weeks Stars like Kendall Jenner and Zoë Kravitz dared to bare in crystals, lace, and little else as they walked the Met Gala red carpet. An attorney for Brian Laundrie issued a statement about Gabby Petito, saying, \"This is understandably an extremely difficult time for both the Petito family and the Laundrie family.\" Former UGA kicker Rodrig",
-          "domain": "yahoo"
-        }
-      ]
-    },
-    {
-      "id": 12,
-      "name": "dems / cnn poll",
-      "words": [
-        "dems",
-        "cnn poll",
-        "cuts blue-states",
-        "irate glum",
-        "vulnerable dems",
-        "salt deal",
-        "deal vulnerable",
-        "poll america",
-        "threaten revolt",
-        "turns irate",
-        "unless cuts",
-        "america turns",
-        "dems threaten",
-        "revolt unless"
-      ],
-      "representatives": [
-        {
-          "article_id": "C-157697",
-          "date": "2020-11-18",
-          "community": "Conservative",
-          "excerpt": "Obama said during the interview, which aired Tuesday. “You couldn’t even see it, but it started just as I’m getting elected the importance of mainstream, the old network. Walter Cronkite, Nightly News, New York Times, Washington Post, them being sort of the curators and the gatekeepers for what’s acceptable and what’s not. TOP STORIES Republican points to 'leaked' Biden call, accuses administration of 'manipulating' Taliban intel 'No SALT, no deal': Vulnerable Dems threaten revolt unless $3.5T bill cuts blue-states taxes CNN poll: America turns",
-          "domain": "washingtontimes"
-        },
-        {
-          "article_id": "C-172484",
-          "date": "2021-02-11",
-          "community": "Conservative",
-          "excerpt": "Asked whether Mr. Biden will resort to executive action, White House press secretary Jen Psaki said Mr. Biden has yet to settle on a strategy for advancing his vision on guns. “First I will say that the president addressing gun violence in the country and putting in place additional safety measures is something that the president has a personal commitment to, and his history on this issue is evidence of that,” she said. “He has obviously taken on the NRA twice and won and he is happy and eager to do that in the future.” TOP STORIES Senate Dems ",
-          "domain": "washingtontimes"
-        },
-        {
-          "article_id": "C-166906",
-          "date": "2021-01-10",
-          "community": "Conservative",
-          "excerpt": "Joe Manchin, West Virginia Democrat, is open to adding two new states — the District of Columbia and Puerto Rico. The liberal push to add the District and Puerto Rico comes as Democrats see adding U.S. Senate seats from those jurisdictions as providing them with a firmer grasp on control of Congress. With the Senate set to be divided 50-50 and tie-breaking control belonging to Vice President-elect Kamala D. Harris, Mr. Manchin’s support could prove critical to many key issues on liberals’ wish lists, including adding states to the union. TOP ST",
-          "domain": "washingtontimes"
-        },
-        {
-          "article_id": "C-158503",
-          "date": "2020-11-23",
-          "community": "Conservative",
-          "excerpt": "Larry Hogan, a vehement anti-Trump Republican, said Sunday that the United States is starting to resemble a “banana republic” under President Trump. Mr. Hogan told CNN that he is confident that the president-elect will be sworn in on Inauguration Day in January, but that he has no confidence that Mr. Trump will do the right thing. “We were the most respected country with respect to elections, and now we’re beginning to look like we’re a banana republic,” Mr. Hogan said. “It’s time for them to stop the nonsense. It just gets more bizarre every s",
-          "domain": "washingtontimes"
-        },
-        {
-          "article_id": "C-155329",
-          "date": "2020-11-09",
-          "community": "Conservative",
-          "excerpt": "It was still far better than the early depths of the pandemic in April, May and June, when the government amassed about $2 trillion in deficits in those three months alone. But October was the worst month on record, save for those three months. TOP STORIES Republican points to 'leaked' Biden call, accuses administration of 'manipulating' Taliban intel 'No SALT, no deal': Vulnerable Dems threaten revolt unless $3.5T bill cuts blue-states taxes CNN poll: America turns irate, glum By contrast, the government saw deficits of $63 billion in July, $2",
-          "domain": "washingtontimes"
-        }
-      ]
-    }
-  ],
+  "review": "已采用通用域名级 10-word 侧栏去重与口语泛词停用词重训 NMF 模型（k=10，双种子 Jaccard=1.0000，簇间重叠 0.0019）。已逐项核验全部 10 个主题的前 5 篇高置信度代表文章摘要，均无晚抓取网站推荐侧栏噪声，亦无旧版泛词退化簇；所有主题直接保留，无被剔除成分。",
+  "method_upgrade": {
+    "previous_k": 12,
+    "previous_rejected_components": [
+      11,
+      12
+    ],
+    "new_k": 10,
+    "fixes": [
+      "新增 Washington Times TOP STORIES 截断及常见行内推荐标记清理",
+      "放宽域名重复句检测长度至 20-2500 字符并将阈值收紧至 max(4, 3%)",
+      "新增域名级 10-word 滑动窗口 shingle 去重（>=max(8, 8%)）以通用清除 Yahoo 等晚抓取推荐侧栏",
+      "修复分词正则消除 'covid-' 尾连字符并清理多词停用词警告",
+      "补充口语与通用新闻泛词停用词，消除旧 Topic 1 泛词退化并独立分离出“总统竞选与政党交接”主题"
+    ]
+  },
+  "rejected": [],
   "accepted": {
     "0": "未归类",
-    "1": "社会文化与评论",
+    "1": "社会文化与种族教育",
     "2": "国会与弹劾",
     "3": "警务与抗议",
     "4": "选举与计票",
-    "5": "拜登家庭争议",
+    "5": "对外关系与安全调查",
     "6": "新冠与公共卫生",
-    "7": "国际关系与外交",
-    "8": "法院与司法",
+    "7": "法院与司法",
+    "8": "总统竞选与政党交接",
     "9": "经济与财政",
     "10": "科技平台与内容治理"
   },
-  "group_review_pending": true
+  "per_topic_review": [
+    {
+      "id": 1,
+      "name": "社会文化与种族教育",
+      "raw_component_id": 1,
+      "anchor_hits": 6,
+      "top_words": [
+        "black",
+        "school",
+        "students",
+        "world",
+        "racism",
+        "history",
+        "life",
+        "children",
+        "racist",
+        "white"
+      ],
+      "representative_count": 5,
+      "representative_domains": [
+        "theepochtimes",
+        "cnsnews",
+        "zerohedge",
+        "theequianoproject",
+        "sltrib"
+      ],
+      "review_note": "聚焦学校课程、种族议题、历史与社会文化争议，替代了旧版泛词退化的 Topic 1。"
+    },
+    {
+      "id": 2,
+      "name": "国会与弹劾",
+      "raw_component_id": 2,
+      "anchor_hits": 6,
+      "top_words": [
+        "senate",
+        "capitol",
+        "house",
+        "impeachment",
+        "republicans",
+        "republican",
+        "congress",
+        "democrats",
+        "pelosi",
+        "mcconnell"
+      ],
+      "representative_count": 5,
+      "representative_domains": [
+        "washingtontimes",
+        "dailycaller",
+        "washingtontimes",
+        "washingtontimes",
+        "washingtontimes"
+      ],
+      "review_note": "聚焦国会两院、弹劾程序、佩洛西与麦康奈尔等立法机构动态。"
+    },
+    {
+      "id": 3,
+      "name": "警务与抗议",
+      "raw_component_id": 3,
+      "anchor_hits": 6,
+      "top_words": [
+        "police",
+        "officers",
+        "city",
+        "officer",
+        "black",
+        "protesters",
+        "arrested",
+        "shooting",
+        "enforcement",
+        "protests"
+      ],
+      "representative_count": 5,
+      "representative_domains": [
+        "dailysignal",
+        "townhall",
+        "nationalreview",
+        "nypost",
+        "pjmedia"
+      ],
+      "review_note": "聚焦警方执法、街头抗议、骚乱与治安冲突报道。"
+    },
+    {
+      "id": 4,
+      "name": "选举与计票",
+      "raw_component_id": 4,
+      "anchor_hits": 6,
+      "top_words": [
+        "ballots",
+        "election",
+        "votes",
+        "voting",
+        "fraud",
+        "state",
+        "voter",
+        "vote",
+        "ballot",
+        "elections"
+      ],
+      "representative_count": 5,
+      "representative_domains": [
+        "breitbart",
+        "gellerreport",
+        "washingtontimes",
+        "theepochtimes",
+        "justthenews"
+      ],
+      "review_note": "聚焦投票、计票、选民资格与舞弊争议，涵盖选举人团相关核心讨论帖。"
+    },
+    {
+      "id": 5,
+      "name": "对外关系与安全调查",
+      "raw_component_id": 5,
+      "anchor_hits": 7,
+      "top_words": [
+        "hunter",
+        "china",
+        "chinese",
+        "hunter biden",
+        "foreign",
+        "security",
+        "fbi",
+        "intelligence",
+        "investigation",
+        "administration"
+      ],
+      "representative_count": 5,
+      "representative_domains": [
+        "breitbart",
+        "nypost",
+        "zerohedge",
+        "nypost",
+        "theblaze"
+      ],
+      "review_note": "涵盖涉华/对外安全议题与联邦调查（含 FBI、亨特·拜登与司法部调查线）；在 k=10 下将外部情报与安全调查合并为一类，已在局限中注明粒度特征。"
+    },
+    {
+      "id": 6,
+      "name": "新冠与公共卫生",
+      "raw_component_id": 6,
+      "anchor_hits": 7,
+      "top_words": [
+        "covid",
+        "virus",
+        "health",
+        "coronavirus",
+        "vaccine",
+        "pandemic",
+        "cases",
+        "deaths",
+        "cuomo",
+        "disease"
+      ],
+      "representative_count": 5,
+      "representative_domains": [
+        "kgw",
+        "babylonbee",
+        "nypost",
+        "dailywire",
+        "babylonbee"
+      ],
+      "review_note": "聚焦疫情统计、疫苗推进、口罩与公共卫生防控政策（已消除旧版 'covid-' 残片）。"
+    },
+    {
+      "id": 7,
+      "name": "法院与司法",
+      "raw_component_id": 7,
+      "anchor_hits": 6,
+      "top_words": [
+        "court",
+        "supreme court",
+        "supreme",
+        "barrett",
+        "justice",
+        "ginsburg",
+        "coney",
+        "amy coney",
+        "amy",
+        "coney barrett"
+      ],
+      "representative_count": 5,
+      "representative_domains": [
+        "townhall",
+        "townhall",
+        "townhall",
+        "townhall",
+        "breitbart"
+      ],
+      "review_note": "聚焦最高法院大法官提名与确认听证等司法议题。"
+    },
+    {
+      "id": 8,
+      "name": "总统竞选与政党交接",
+      "raw_component_id": 8,
+      "anchor_hits": 6,
+      "top_words": [
+        "biden",
+        "joe",
+        "joe biden",
+        "harris",
+        "vice",
+        "campaign",
+        "presidential",
+        "white house",
+        "vice president",
+        "debate"
+      ],
+      "representative_count": 5,
+      "representative_domains": [
+        "babylonbee",
+        "breitbart",
+        "washingtontimes",
+        "twitchy",
+        "cnsnews"
+      ],
+      "review_note": "全新分离出的独立议题，聚焦拜登-哈里斯竞选、辩论与白宫交接。"
+    },
+    {
+      "id": 9,
+      "name": "经济与财政",
+      "raw_component_id": 9,
+      "anchor_hits": 6,
+      "top_words": [
+        "economic",
+        "tax",
+        "economy",
+        "billion",
+        "million",
+        "relief",
+        "money",
+        "jobs",
+        "federal",
+        "businesses"
+      ],
+      "representative_count": 5,
+      "representative_domains": [
+        "washingtontimes",
+        "nationalreview",
+        "reuters",
+        "thehill",
+        "redstate"
+      ],
+      "review_note": "聚焦财政刺激、税收、就业、企业与联邦预算议题。"
+    },
+    {
+      "id": 10,
+      "name": "科技平台与内容治理",
+      "raw_component_id": 10,
+      "anchor_hits": 7,
+      "top_words": [
+        "platform",
+        "tech",
+        "content",
+        "parler",
+        "company",
+        "users",
+        "companies",
+        "google",
+        "social",
+        "platforms"
+      ],
+      "representative_count": 5,
+      "representative_domains": [
+        "breitbart",
+        "theblaze",
+        "breitbart",
+        "redstate",
+        "breitbart"
+      ],
+      "review_note": "聚焦社交媒体封禁、Parler 下架与大型科技平台内容审核争议。"
+    }
+  ],
+  "raw_to_canonical_map": {
+    "0": 0,
+    "1": 1,
+    "2": 2,
+    "3": 3,
+    "4": 4,
+    "5": 5,
+    "6": 6,
+    "7": 7,
+    "8": 8,
+    "9": 9,
+    "10": 10
+  },
+  "group_review_pending": false,
+  "reviewer_note": "由 AI 代理按用户明确委托代为执行逐主题代表文章复核并写入（须在报告 AI 使用说明中如实注明）。"
 }

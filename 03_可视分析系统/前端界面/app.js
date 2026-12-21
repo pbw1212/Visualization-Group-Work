@@ -1,24 +1,25 @@
 const BLUE = "#2f5275", RED = "#9e3834", ACCENT = "#9a1b22", INK = "#111110", MUTED = "#6e6d68";
+const SHIFT_UP = "#2d6a5f", SHIFT_DOWN = "#9a6b2f";
 const SIDES = ["Liberal", "Conservative"];
 const SIDE_CN = { Liberal: "自由派", Conservative: "保守派" };
 const COL = { Liberal: BLUE, Conservative: RED };
 const FAINT = { Liberal: "#d4dde6", Conservative: "#e7d5d3" };
-const SANS = '"Franklin Gothic Book", "Noto Sans SC", "Microsoft YaHei", sans-serif';
+const SANS = '"Franklin Gothic Book", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif';
 const DEFAULT = {
   event: "election", lo: 0, hi: 0, metric: "comments", topic: -1,
   side: "Conservative", exclude: "", inspect: "", same: false, panel: "overview",
-  token: "", sentiment: "", direction: "", author: "", target: "", location: "",
-  threshold: 0.8, emotion_scope: "all"
+  token: "", sentiment: "", direction: "", author: "", target: "", user: "",
+  location: "", threshold: 0.8, emotion_scope: "all", sym: false, mode: "words"
 };
-const METRICS = { comments: "评论数", shares: "新闻分享帖", authors: "发言人数" };
+const METRICS = { comments: "评论数", weighted: "加权估算评论", shares: "新闻分享帖", authors: "发言人数" };
 const EMOTION_CN = { negative: "负面", neutral: "中性", positive: "正面" };
 const EMOTION_KEYS = ["negative", "neutral", "positive"];
-const FACET_KEYS = ["token", "sentiment", "direction", "author", "target", "location"];
-const CLEAR_FACETS = { token: "", sentiment: "", direction: "", author: "", target: "", location: "" };
+const FACET_KEYS = ["token", "sentiment", "direction", "author", "target", "user", "location"];
+const CLEAR_FACETS = { token: "", sentiment: "", direction: "", author: "", target: "", user: "", location: "" };
 const FINDINGS = {
-  spike: { event: "election", lo: 0, hi: 0, topic: -1, side: "Conservative", panel: "overview", metric: "comments", exclude: "", inspect: "", ...CLEAR_FACETS },
-  agenda: { event: "capitol", lo: -7, hi: 7, topic: -1, side: "Conservative", panel: "phase", metric: "comments", exclude: "", inspect: "", ...CLEAR_FACETS },
-  term: { event: "capitol", lo: -7, hi: 7, topic: 2, side: "Conservative", panel: "words", metric: "comments", exclude: "", inspect: "", ...CLEAR_FACETS, token: "term" },
+  spike: { event: "election", lo: 0, hi: 0, topic: -1, side: "Conservative", panel: "overview", metric: "comments", exclude: "", inspect: "", ...CLEAR_FACETS, sym: false },
+  agenda: { event: "capitol", lo: -7, hi: 7, topic: -1, side: "Conservative", panel: "phase", metric: "shares", exclude: "", inspect: "", ...CLEAR_FACETS, sym: false },
+  term: { event: "capitol", lo: -7, hi: 7, topic: 2, side: "Conservative", panel: "words", metric: "comments", exclude: "", inspect: "", ...CLEAR_FACETS, token: "term", mode: "words" },
   dyad: { event: "election", lo: -7, hi: 7, topic: -1, side: "Conservative", panel: "replies", metric: "comments", exclude: "", inspect: "", ...CLEAR_FACETS }
 };
 
@@ -29,7 +30,18 @@ const excludedIds = () => (state.exclude ? state.exclude.split(",").filter(Boole
 
 let meta, data, state = { ...DEFAULT }, undoStack = [], request, serial = 0, loading = false;
 let drag = null, detailPost = null, keyAnchor = null, keyCursor = null;
-let hoverTimeline = null, phaseSymmetric = false, activePairIdx = 0, termMode = "words";
+let hoverTimeline = null, activePairIdx = 0;
+
+function vaderTooltip() {
+  const audit = meta?.sentiment_audit;
+  if (!audit) return "VADER 英文情感词典自动判定（反讽或反话可能存在误差）";
+  const allPct = (audit.exact_agreement_rate * 100).toFixed(1);
+  const posPct = audit.by_vader_class?.positive?.precision != null
+    ? (audit.by_vader_class.positive.precision * 100).toFixed(1) : "—";
+  const negPct = audit.by_vader_class?.negative?.precision != null
+    ? (audit.by_vader_class.negative.precision * 100).toFixed(1) : "—";
+  return `VADER 英文情感词典自动判定\n120 条分层复核总一致率 ${allPct}%（负面精确率 ${negPct}%、正面精确率 ${posPct}%），反讽与制度陈述易误判`;
+}
 
 function readState() {
   const q = new URLSearchParams(location.search);
@@ -41,7 +53,7 @@ function readState() {
   if (q.get("token") && /^[\w' -]{1,80}$/.test(q.get("token"))) s.token = q.get("token").toLowerCase();
   if (EMOTION_KEYS.includes(q.get("sentiment"))) s.sentiment = q.get("sentiment");
   if (["cross", ...SIDES.flatMap(a => SIDES.map(b => a + ">" + b))].includes(q.get("direction"))) s.direction = q.get("direction");
-  for (const k of ["author", "target"]) if (/^U-[a-f0-9]+$/.test(q.get(k) || "")) s[k] = q.get(k);
+  for (const k of ["author", "target", "user"]) if (/^U-[a-f0-9]+$/.test(q.get(k) || "")) s[k] = q.get(k);
   if (SIDES.includes(q.get("location"))) s.location = q.get("location");
   if ([0.7, 0.8, 0.9].includes(Number(q.get("threshold")))) s.threshold = Number(q.get("threshold"));
   if (q.get("emotion_scope") === "word") s.emotion_scope = "word";
@@ -53,34 +65,50 @@ function readState() {
   if (/^T-[a-f0-9]+(?:,T-[a-f0-9]+)*$/.test(q.get("exclude") || "")) s.exclude = q.get("exclude");
   if (/^T-[a-f0-9]+$/.test(q.get("inspect") || "")) s.inspect = q.get("inspect");
   s.same = q.get("same") === "1";
+  s.sym = q.get("sym") === "1";
+  if (q.get("mode") === "phrases" || q.get("mode") === "words") s.mode = q.get("mode");
+  else if (s.token && s.token.includes(" ")) s.mode = "phrases";
   return s;
 }
 
 function saveURL() {
   const q = new URLSearchParams();
   for (const [key, value] of Object.entries(state)) {
-    if (value !== DEFAULT[key]) q.set(key, key === "same" ? "1" : String(value));
+    if (value !== DEFAULT[key]) {
+      if (key === "same" || key === "sym") q.set(key, "1");
+      else q.set(key, String(value));
+    }
   }
   history.replaceState(null, "", location.pathname + (q.size ? "?" + q : ""));
 }
 
 function commit(change, options = {}) {
   const next = { ...state, ...change };
+  if ("event" in change && change.event !== state.event && !("sym" in change)) {
+    next.sym = false;
+  }
+  if ("token" in change && change.token && !("mode" in change)) {
+    next.mode = change.token.includes(" ") ? "phrases" : "words";
+  }
   if (JSON.stringify(next) === JSON.stringify(state)) return;
   if (!options.skipUndo) undoStack.push({ ...state });
   if (!options.keyboard) keyAnchor = keyCursor = null;
   if ("event" in change && change.event !== state.event) {
-    phaseSymmetric = false;
     activePairIdx = 0;
   }
-  if ("direction" in change || "author" in change || "location" in change || "topic" in change) {
+  if ("direction" in change || "author" in change || "target" in change || "user" in change || "location" in change || "topic" in change) {
     activePairIdx = 0;
   }
-  if ("token" in change && change.token) {
-    termMode = change.token.includes(" ") ? "phrases" : "words";
-  }
+  // Client-only UI flags (same / panel / sym / mode) do not require re-fetching identical API data.
+  const serverKeys = Object.keys(state).filter(k => !["same", "panel", "sym", "mode"].includes(k));
+  const needsFetch = !data || serverKeys.some(k => next[k] !== state[k]);
   state = next;
-  refresh();
+  if (needsFetch) {
+    refresh();
+  } else {
+    saveURL();
+    render();
+  }
 }
 
 async function refresh(recover = true) {
@@ -91,12 +119,12 @@ async function refresh(recover = true) {
   byId("toggle").disabled = true;
   byId("copy-link").disabled = true;
   byId("status").textContent = "正在更新数据…";
-  const q = new URLSearchParams(Object.entries(state).filter(([k]) => !["same", "panel"].includes(k)));
+  const q = new URLSearchParams(Object.entries(state).filter(([k]) => !["same", "panel", "sym", "mode"].includes(k)));
   try {
     const response = await fetch("/api/view?" + q, { signal: request.signal });
     if (!response.ok) {
-      if (response.status === 400 && recover && (state.inspect || state.exclude || state.author || state.target)) {
-        Object.assign(state, { inspect: "", exclude: "", author: "", target: "" });
+      if (response.status === 400 && recover && (state.inspect || state.exclude || state.author || state.target || state.user)) {
+        Object.assign(state, { inspect: "", exclude: "", author: "", target: "", user: "" });
         return refresh(false);
       }
       throw Error("查询失败 (" + response.status + ")");
@@ -104,7 +132,7 @@ async function refresh(recover = true) {
     const result = await response.json();
     if (token !== serial) return;
     data = result;
-    state = { ...result.state, same: state.same, panel: state.panel };
+    state = { ...result.state, same: state.same, panel: state.panel, sym: state.sym, mode: state.mode };
     loading = false;
     byId("copy-link").disabled = false;
     saveURL();
@@ -144,7 +172,10 @@ function directionName(d) {
   const [a, b] = d.split(">");
   return SIDE_CN[a] + " → " + SIDE_CN[b];
 }
-function facetCommit(change) { commit({ ...change, metric: "comments", inspect: "" }); }
+function facetCommit(change) {
+  const metric = state.metric === "weighted" ? "weighted" : "comments";
+  commit({ ...change, metric, inspect: "" });
+}
 
 /* Safe Reddit text formatter: renders __emphasis__ / **bold** cleanly without innerHTML */
 function appendFormattedText(container, rawText, highlightWord = "") {
@@ -189,7 +220,7 @@ function appendFormattedText(container, rawText, highlightWord = "") {
 function canvasContext(canvas) {
   const rect = canvas.getBoundingClientRect();
   const width = Math.max(300, rect.width);
-  const height = Math.max(260, rect.height);
+  const height = Math.max(170, rect.height);
   const ratio = window.devicePixelRatio || 1;
   canvas.width = Math.round(width * ratio);
   canvas.height = Math.round(height * ratio);
@@ -228,18 +259,19 @@ function axisMax(values) {
   return Math.ceil(max / (pow / 2)) * (pow / 2);
 }
 function timelineGeometry(width, height) {
-  const left = 44, right = 10, topPad = 24, bottomPad = 28;
+  const compact = height < 230;
+  const left = 50, right = 10, topPad = compact ? 18 : 24, bottomPad = compact ? 20 : 28;
   const step = (width - left - right) / 15;
-  return { left, right, topPad, bottomPad, step, rowHeight: (height - topPad - bottomPad) / 2, x: i => left + step * (i + 0.5) };
+  return { left, right, topPad, bottomPad, step, compact, rowHeight: (height - topPad - bottomPad) / 2, x: i => left + step * (i + 0.5) };
 }
 
-function drawHatchedRect(ctx, x, y, w, h, strokeColor) {
+function drawHatchedRect(ctx, x, y, w, h, strokeColor, alpha = 0.24) {
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
   ctx.strokeStyle = strokeColor;
-  ctx.globalAlpha = 0.24;
+  ctx.globalAlpha = alpha;
   ctx.lineWidth = 1;
   const step = 5;
   for (let d = -h; d < w + h; d += step) {
@@ -252,17 +284,43 @@ function drawHatchedRect(ctx, x, y, w, h, strokeColor) {
 }
 
 function drawTimeline() {
-  if (!data || state.panel === "phase") return;
+  if (!data) return;
   const canvas = byId("timeline-chart");
   if (!canvas.offsetWidth) return;
   const { ctx, width, height } = canvasContext(canvas);
-  const { left, right, topPad, bottomPad, step, rowHeight, x } = timelineGeometry(width, height);
+  const { left, right, topPad, bottomPad, step, compact, rowHeight, x } = timelineGeometry(width, height);
   const { base, before, context, current, contribution } = data.timeline;
   const lo = (drag ? Math.min(drag.start, drag.end) : state.lo) + 7;
   const hi = (drag ? Math.max(drag.start, drag.end) : state.hi) + 7;
-  const barWidth = Math.min(25, Math.max(8, step * 0.56));
+  const barWidth = Math.min(compact ? 30 : 25, Math.max(8, step * (compact ? 0.44 : 0.56)));
   const all = lo === 0 && hi === 14;
   const plotBottom = height - bottomPad;
+
+  // In Before/After phase panel, tint pre/post halves and hatch symmetrically excluded days.
+  const isPhase = state.panel === "phase";
+  const missingDays = data.missing_days || [];
+  const symSkip = (isPhase && state.sym && data.phase_symmetric)
+    ? new Set(missingDays.filter(d => d !== 0).flatMap(d => [d, -d]))
+    : new Set();
+
+  if (isPhase) {
+    const preW = x(6) + step * 0.5 - left;
+    const postX = x(8) - step * 0.5;
+    const postW = (width - right) - postX;
+    ctx.fillStyle = "rgba(154, 107, 47, 0.032)";
+    ctx.fillRect(left, topPad, preW, plotBottom - topPad);
+    ctx.fillStyle = "rgba(45, 106, 95, 0.042)";
+    ctx.fillRect(postX, topPad, postW, plotBottom - topPad);
+
+    symSkip.forEach(d => {
+      const idx = d + 7;
+      const sx = x(idx) - step * 0.44;
+      const sw = step * 0.88;
+      drawHatchedRect(ctx, sx, topPad, sw, plotBottom - topPad, "#9a6b2f", 0.25);
+      outline(ctx, sx, topPad, sw, plotBottom - topPad, "#9a6b2f", [3, 2]);
+      label(ctx, "已剔除", x(idx), topPad + 11, SHIFT_DOWN, 9.5, "center", true);
+    });
+  }
 
   // Subtle hover guide
   if (hoverTimeline && !drag) {
@@ -272,7 +330,7 @@ function drawTimeline() {
   }
 
   // Selected day/range whisper editorial band
-  if (!all) {
+  if (!all && !isPhase) {
     const sx = x(lo) - step * 0.44;
     const sw = x(hi) - x(lo) + step * 0.88;
     ctx.fillStyle = "rgba(17, 17, 16, 0.036)";
@@ -280,39 +338,37 @@ function drawTimeline() {
     outline(ctx, sx, topPad, sw, plotBottom - topPad, "#c4c1b9", []);
   }
 
-  // Austere NYT-style Event-Day Milestone Hairline + Typographic Callout (No Loud Sticker Box!)
+  // Event-Day Milestone Hairline + Typographic Callout
   const eventX = x(7);
-  line(ctx, eventX, topPad - 4, eventX, plotBottom, "rgba(17, 17, 16, 0.34)", [2, 3], 1);
-  // Delicate 3px oxblood diamond anchor at top of rule
+  line(ctx, eventX, topPad - 3, eventX, plotBottom, "rgba(17, 17, 16, 0.34)", [2, 3], 1);
   ctx.save();
-  ctx.translate(eventX, topPad - 5);
+  ctx.translate(eventX, topPad - 4);
   ctx.rotate(Math.PI / 4);
   ctx.fillStyle = ACCENT;
   ctx.fillRect(-2.5, -2.5, 5, 5);
   ctx.restore();
   const flagLabel = state.event === "election" ? "11/3 大选投票日" : "1/6 国会事件日";
-  label(ctx, flagLabel, eventX, 11, INK, 11, "center", true);
+  label(ctx, flagLabel, eventX, compact ? 10 : 11, INK, compact ? 10.5 : 11, "center", true);
 
   const common = axisMax(SIDES.flatMap(c => base[c]));
   SIDES.forEach((side, row) => {
     const color = COL[side];
     const rowTop = topPad + rowHeight * row;
-    const plotTop = rowTop + 26;
-    const baseline = rowTop + rowHeight - 9;
+    const plotTop = rowTop + (compact ? 20 : 26);
+    const baseline = rowTop + rowHeight - (compact ? 6 : 9);
     const max = state.same ? common : axisMax(base[side]);
     const y = v => baseline - (baseline - plotTop) * (v / max);
 
-    // Side Legend Label (calm ink label + mineral dot)
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(5.5, rowTop + 12, 3.5, 0, Math.PI * 2);
+    ctx.arc(5.5, rowTop + (compact ? 9 : 12), 3.2, 0, Math.PI * 2);
     ctx.fill();
-    label(ctx, SIDE_CN[side] + " r/" + side, 14, rowTop + 16, INK, 12, "left", true);
+    label(ctx, SIDE_CN[side] + " r/" + side, 13, rowTop + (compact ? 12.5 : 16), INK, compact ? 11 : 12, "left", true);
 
-    // Whisper Horizontal Hairlines
-    [max, max / 2, 0].forEach(t => {
+    const ticks = compact ? [max, 0] : [max, max / 2, 0];
+    ticks.forEach(t => {
       line(ctx, left, y(t), width - right, y(t), t === 0 ? "#8d8b84" : "#eceae4");
-      label(ctx, Number.isInteger(t) ? fmt(t) : t.toFixed(1), left - 8, y(t) + 3.5, MUTED, 11, "right");
+      label(ctx, Number.isInteger(t) ? fmt(t) : t.toFixed(1), left - 7, y(t) + 3.5, MUTED, compact ? 10 : 11, "right");
     });
 
     const maxCur = Math.max(...current[side].filter(v => v !== null));
@@ -320,46 +376,43 @@ function drawTimeline() {
 
     current[side].forEach((n, i) => {
       const bx = x(i) - barWidth / 2;
+      const isSymSkipped = symSkip.has(i - 7);
       if (n === null) {
-        label(ctx, "无记录", x(i), baseline - 5, "#9a9891", 9.5, "center");
+        label(ctx, "无记录", x(i), baseline - 4, "#9a9891", 9.5, "center");
         return;
       }
-      // Topic filter full-context whisper outline
       if (state.topic !== -1 && base[side][i] !== null && base[side][i] > before[side][i]) {
         outline(ctx, bx, y(base[side][i]), barWidth, baseline - y(base[side][i]), "#dcdad3", []);
       }
-      // Pre-removal counterfactual hatched ghost column
       if (before[side][i] !== context[side][i]) {
         const gy = y(before[side][i]);
         const gh = baseline - gy;
         drawHatchedRect(ctx, bx, gy, barWidth, gh, color);
         outline(ctx, bx, gy, barWidth, gh, color, [3, 2]);
       }
-      // Context wash bar when facet filter active
       if (hasFacets() && context[side][i] > n) {
         ctx.fillStyle = FAINT[side];
         ctx.fillRect(Math.round(bx), y(context[side][i]), Math.round(barWidth), baseline - y(context[side][i]));
       }
-      // Active data bar
       if (n > 0) {
         const bh = Math.max(2, baseline - y(n));
-        const activeBar = hasFacets() || (i >= lo && i <= hi);
+        const activeBar = isPhase ? (!isSymSkipped && i !== 7) : (hasFacets() || (i >= lo && i <= hi));
         ctx.fillStyle = activeBar ? color : FAINT[side];
         ctx.fillRect(Math.round(bx), baseline - bh, Math.round(barWidth), bh);
       }
-      // Inspected single-thread contribution core strip
       if (contribution?.[side][i] > 0) {
         const bh = Math.max(2, baseline - y(contribution[side][i]));
         ctx.fillStyle = INK;
         ctx.fillRect(x(i) - barWidth * 0.15, baseline - bh, barWidth * 0.3, bh);
       }
 
-      // Direct Editorial Callouts (press ink hierarchy)
-      const isSelectedSingle = lo === hi && i === lo;
-      const isPeak = n > 0 && i === peakIdx;
-      const isZeroEnd = i === 14 && n === 0 && !hasFacets();
+      const isSelectedSingle = !isPhase && lo === hi && i === lo;
+      const isPeak = n > 0 && i === peakIdx && !isSymSkipped;
+      const isZeroEnd = !compact && i === 14 && n === 0 && !hasFacets();
       if (isSelectedSingle || isPeak || isZeroEnd) {
-        label(ctx, fmt(n), x(i), y(n) - 6, isSelectedSingle ? INK : MUTED, isSelectedSingle ? 13.5 : 11, "center", isSelectedSingle || isPeak);
+        const lblSize = compact ? 10 : (isSelectedSingle ? 13.5 : 11);
+        const lblY = Math.max(rowTop + (compact ? 11 : 12), y(n) - (compact ? 3 : 6));
+        label(ctx, fmt(n), x(i), lblY, isSelectedSingle ? INK : MUTED, lblSize, "center", isSelectedSingle || isPeak);
         if (isSelectedSingle && before[side][i] !== context[side][i]) {
           label(ctx, "原 " + fmt(before[side][i]), x(i), y(before[side][i]) - 5, MUTED, 10.5, "center");
         }
@@ -367,12 +420,11 @@ function drawTimeline() {
     });
   });
 
-  // X-Axis Date Labels
   data.dates.forEach((iso, i) => {
     const [, m, d] = iso.split("-").map(Number);
     const showMonth = i === 0 || i === 7 || i === 14 || d === 1;
-    const emphasized = i === 7 || (!all && i >= lo && i <= hi);
-    label(ctx, showMonth ? m + "/" + d : String(d), x(i), height - 9, emphasized ? INK : MUTED, 11.5, "center", emphasized);
+    const emphasized = i === 7 || (!all && !isPhase && i >= lo && i <= hi);
+    label(ctx, showMonth ? m + "/" + d : String(d), x(i), height - (compact ? 6 : 9), emphasized ? INK : MUTED, compact ? 10.5 : 11.5, "center", emphasized);
   });
 }
 
@@ -383,10 +435,8 @@ function renderConcentration() {
   const exList = data.excluded_list || (data.excluded ? [data.excluded] : []);
   const rmHereList = data.removed_here_list || (data.removed_here ? [data.removed_here] : []);
   const rmHereTotal = rmHereList.reduce((s, g) => s + g.count, 0);
-  const showRemoved = !!(rmHereList.length && !data.inspected);
   detailPost = selected || exList[exList.length - 1] || null;
 
-  // Side switch buttons
   document.querySelectorAll(".side-btn").forEach(b => {
     const on = b.dataset.side === state.side;
     b.classList.toggle("active", on);
@@ -406,7 +456,6 @@ function renderConcentration() {
     deltaPill.hidden = true;
   }
 
-  // Proportional Segmented Ribbon (works dynamically for EVERY state & multi-removal)
   const strip = byId("groups-strip");
   const groups = data.groups;
   const segs = [];
@@ -455,7 +504,6 @@ function renderConcentration() {
     strip.replaceChildren(...segs);
   }
 
-  // Ranked Real-Headline Thread Mini-Ledger (Removed posts + Top remaining posts)
   const ledger = byId("thread-ledger");
   const ledgerRows = [];
   const maxThreadCount = Math.max(1, ...rmHereList.map(g => g.count), ...groups.map(g => g.count));
@@ -503,7 +551,6 @@ function renderConcentration() {
   ledger.replaceChildren(...ledgerRows);
   ledger.hidden = !ledgerRows.length;
 
-  // Unboxed Focal Post Dossier (eliminates duplicate Chinese translation when already shown above!)
   const card = byId("lead-post");
   card.classList.toggle("liberal-accent", (detailPost?.side || state.side) === "Liberal");
   const isShowingLastRemoved = !selected && exList.length > 0;
@@ -550,7 +597,7 @@ function renderConcentration() {
   text("show-posts", counts.threads ? "全部 " + fmt(counts.threads) + " 篇帖" : "全部帖子");
 }
 
-/* ─── DYNAMIC PLAIN-CHINESE FINDING HEADLINES (摆脱生涩术语与 AI 设问句) ─── */
+/* ─── DYNAMIC HEADLINES (No hardcoded Conservative-only claims!) ─── */
 function renderLeadCopy() {
   const single = state.lo === state.hi;
   const dateStr = rangeLabel();
@@ -567,24 +614,49 @@ function renderLeadCopy() {
   let kicker = "", headline = "", standfirst = "", heroFig = "—", heroNote = "";
 
   if (state.panel === "phase") {
-    const p = phaseSymmetric && data.phase_symmetric ? data.phase_symmetric : data.phase;
+    const p = state.sym && data.phase_symmetric ? data.phase_symmetric : data.phase;
+    const robust = {
+      Liberal: Math.min(p.pre.Liberal.shares, p.post.Liberal.shares) >= 50,
+      Conservative: Math.min(p.pre.Conservative.shares, p.post.Conservative.shares) >= 50,
+    };
     const shifts = Object.keys(meta.topics).map(Number).map(tid => {
       const lPre = p.pre.Liberal.shares ? 100 * p.pre.Liberal.topics[tid] / p.pre.Liberal.shares : 0;
       const lPost = p.post.Liberal.shares ? 100 * p.post.Liberal.topics[tid] / p.post.Liberal.shares : 0;
       const cPre = p.pre.Conservative.shares ? 100 * p.pre.Conservative.topics[tid] / p.pre.Conservative.shares : 0;
       const cPost = p.post.Conservative.shares ? 100 * p.post.Conservative.topics[tid] / p.post.Conservative.shares : 0;
-      return { id: tid, name: topicName(tid), ld: lPost - lPre, cd: cPost - cPre, max: Math.max(Math.abs(lPost - lPre), Math.abs(cPost - cPre)) };
-    }).sort((a, b) => b.max - a.max);
+      const ld = lPost - lPre, cd = cPost - cPre;
+      const robustMax = Math.max(robust.Liberal ? Math.abs(ld) : -1, robust.Conservative ? Math.abs(cd) : -1);
+      const anyMax = Math.max(Math.abs(ld), Math.abs(cd));
+      return {
+        id: tid, name: topicName(tid), ld, cd,
+        rankKey: robustMax >= 0 ? robustMax : anyMax,
+        mainDelta: robustMax >= 0
+          ? ((robust.Conservative && (!robust.Liberal || Math.abs(cd) >= Math.abs(ld))) ? cd : ld)
+          : (Math.abs(cd) >= Math.abs(ld) ? cd : ld),
+        mainSide: robustMax >= 0
+          ? ((robust.Conservative && (!robust.Liberal || Math.abs(cd) >= Math.abs(ld))) ? "Conservative" : "Liberal")
+          : (Math.abs(cd) >= Math.abs(ld) ? "Conservative" : "Liberal"),
+      };
+    }).sort((a, b) => b.rankKey - a.rankKey || a.id - b.id);
+
     const top = shifts[0], second = shifts[1];
-    const bigDelta = Math.abs(top.cd) >= Math.abs(top.ld) ? top.cd : top.ld;
-    const bigSide = Math.abs(top.cd) >= Math.abs(top.ld) ? "保守派" : "自由派";
+    const fmtPP = v => (v >= 0 ? "+" : "") + v.toFixed(1);
+    const hasSmall = !robust.Liberal || !robust.Conservative;
     kicker = (state.event === "election" ? "2020 U.S. ELECTION" : "2021 CAPITOL ATTACK") + " · BEFORE & AFTER";
-    headline = eventName + "后，“" + top.name + "”与“" + second.name + "”的讨论占比变化最明显";
-    standfirst = "对比事件前、后各 " + p.days + " 天的新闻分享帖：保守派在“" + top.name + "”上变动 "
-      + (top.cd >= 0 ? "+" : "") + top.cd.toFixed(1) + " 个百分点，自由派变动 "
-      + (top.ld >= 0 ? "+" : "") + top.ld.toFixed(1) + " 个百分点。";
-    heroFig = (bigDelta >= 0 ? "+" : "") + bigDelta.toFixed(1) + "pp";
-    heroNote = bigSide + "在“" + top.name + "”话题上的最大占比变动（前后各 " + p.days + " 天）";
+    headline = eventName + "后，“" + top.name + "”与“" + second.name + "”占比变动最显著";
+    const smallNote = !robust.Liberal
+      ? `（注：自由派分享总量仅 ${p.pre.Liberal.shares}→${p.post.Liberal.shares} 篇，属小样本波动，排序优先依据保守派）`
+      : !robust.Conservative
+        ? `（注：保守派分享总量仅 ${p.pre.Conservative.shares}→${p.post.Conservative.shares} 篇，属小样本波动）`
+        : "";
+    standfirst = "对比事件前、后各 " + p.days + " 天新闻分享帖：“" + top.name + "”在保守派变动 "
+      + fmtPP(top.cd) + "pp（" + p.pre.Conservative.topics[top.id] + "/" + p.pre.Conservative.shares
+      + " → " + p.post.Conservative.topics[top.id] + "/" + p.post.Conservative.shares + "），自由派变动 "
+      + fmtPP(top.ld) + "pp（" + p.pre.Liberal.topics[top.id] + "/" + p.pre.Liberal.shares
+      + " → " + p.post.Liberal.topics[top.id] + "/" + p.post.Liberal.shares + "）" + smallNote;
+    heroFig = fmtPP(top.mainDelta) + "pp";
+    heroNote = SIDE_CN[top.mainSide] + (hasSmall && !robust[top.mainSide] ? "（小样本）" : "")
+      + "在“" + top.name + "”上的最大占比变动（前后各 " + p.days + " 天）";
   } else if (state.panel === "words") {
     const info = data.text_analysis;
     const pin = info.pinned;
@@ -593,12 +665,29 @@ function renderLeadCopy() {
     if (pin) {
       const [lr, cr] = pin.rates;
       const [bl, bc] = pin.before_rates;
-      if (state.exclude && bc !== null && cr !== null && bc !== cr) {
-        headline = "移掉热帖后，“" + pin.word + "” 在保守派中的出现频率从 " + rate(bc) + " 降到 " + rate(cr);
-        standfirst = "在" + scopeTopic + "中，保守派含“" + pin.word + "”的评论由 " + pin.before_counts[1] + " 条降到 "
-          + pin.counts[1] + " 条（每千条 " + rate(cr) + " 次）；自由派保持在每千条 " + rate(lr) + " 次。";
-        heroFig = rate(bc) + " → " + rate(cr);
-        heroNote = "移掉热帖后，保守派每千条含“" + pin.word + "”的变化";
+      const changedIdx = [0, 1].filter(i =>
+        state.exclude && pin.before_rates[i] !== null && pin.rates[i] !== null && pin.before_rates[i] !== pin.rates[i]
+      );
+      if (changedIdx.length === 1) {
+        const idx = changedIdx[0];
+        const other = 1 - idx;
+        const cName = SIDE_CN[SIDES[idx]], oName = SIDE_CN[SIDES[other]];
+        const dir = pin.rates[idx] < pin.before_rates[idx] ? "降到" : "升至";
+        headline = "移掉热帖后，“" + pin.word + "” 在" + cName + "的频率从 " + rate(pin.before_rates[idx]) + " " + dir + " " + rate(pin.rates[idx]);
+        standfirst = "在" + scopeTopic + "中，" + cName + "含“" + pin.word + "”的评论由 "
+          + pin.before_counts[idx] + " 条变为 " + pin.counts[idx] + " 条（每千条 " + rate(pin.rates[idx])
+          + " 次）；" + oName + "保持每千条 " + rate(pin.rates[other]) + " 次（" + pin.counts[other] + "/" + fmt(info.sizes[SIDES[other]]) + "）。";
+        heroFig = rate(pin.before_rates[idx]) + " → " + rate(pin.rates[idx]);
+        heroNote = "移掉热帖后，" + cName + "每千条含“" + pin.word + "”的变化";
+      } else if (changedIdx.length === 2) {
+        headline = "移掉热帖后，“" + pin.word + "” 在两社区的词频同步变化";
+        standfirst = "在" + scopeTopic + "中，自由派每千条 " + rate(bl) + " → " + rate(lr)
+          + "（" + pin.before_counts[0] + " → " + pin.counts[0] + " 条）；保守派 "
+          + rate(bc) + " → " + rate(cr) + "（" + pin.before_counts[1] + " → " + pin.counts[1] + " 条）。";
+        const deltaL = Math.abs((lr ?? 0) - (bl ?? 0)), deltaC = Math.abs((cr ?? 0) - (bc ?? 0));
+        const lead = deltaC >= deltaL ? 1 : 0;
+        heroFig = rate(pin.before_rates[lead]) + " → " + rate(pin.rates[lead]);
+        heroNote = SIDE_CN[SIDES[lead]] + "变化幅度最大（每千条含“" + pin.word + "”）";
       } else if (lr !== null && cr !== null) {
         const higher = cr >= lr ? "保守派" : "自由派";
         const hiR = Math.max(lr, cr), loR = Math.min(lr, cr);
@@ -640,7 +729,8 @@ function renderLeadCopy() {
         heroNote = "跨派回复占能判断双方立场回复总数的 " + pct(n.cross, n.eligible);
       }
       standfirst = "自由派社区 " + n.communities.Liberal.cross + "/" + n.communities.Liberal.eligible
-        + " 条，保守派社区 " + n.communities.Conservative.cross + "/" + n.communities.Conservative.eligible + " 条。";
+        + " 条，保守派社区 " + n.communities.Conservative.cross + "/" + n.communities.Conservative.eligible
+        + " 条（保守派为 0 受抽样率、版规准入与狭窄历史检索共同影响）。";
     } else {
       headline = "当前筛选范围内，没有观察到跨派别直接回复";
       standfirst = "当前能判断双方立场的直接回复共 " + n.eligible + " 条，其中跨派回复 0 条；可放宽时间到全 15 天或调整立场门槛查看。";
@@ -725,7 +815,6 @@ function renderTopics() {
   text("topic-note", (state.topic >= 0 ? "已选：" + topicName(state.topic) + " · " : "点击话题筛选 · ")
     + (state.exclude ? "虚线为移掉前" : "两列同尺度"));
 
-  // Horizontal topic pills for Words & Replies desks
   for (const stripId of ["words-topic-strip", "replies-topic-strip"]) {
     const box = byId(stripId);
     const pills = [];
@@ -750,7 +839,7 @@ function renderTopics() {
   }
 }
 
-/* ─── REAL CONTEXTUAL COMMENTS (NO HARDCODED MASK) ─── */
+/* ─── REAL CONTEXTUAL COMMENTS ─── */
 function renderExamples() {
   const reading = data.inspected;
   const noteEl = byId("context-note");
@@ -772,8 +861,8 @@ function renderExamples() {
       return;
     }
     if (item.sentiment && EMOTION_CN[item.sentiment]) {
-      tone.textContent = "VADER：" + EMOTION_CN[item.sentiment];
-      tone.title = "VADER 英文情感词典自动判定（反讽或反话可能存在误差）";
+      tone.textContent = "VADER 自动：" + EMOTION_CN[item.sentiment];
+      tone.title = vaderTooltip();
       tone.className = "tone-meta";
       tone.hidden = false;
     } else {
@@ -785,24 +874,24 @@ function renderExamples() {
   });
 }
 
-/* ─── DESK II: FIRST-CLASS BEFORE VS AFTER AGENDA SHIFT ─── */
+/* ─── DESK II: BEFORE VS AFTER AGENDA SHIFT ─── */
 function renderPhase() {
-  const p = phaseSymmetric && data.phase_symmetric ? data.phase_symmetric : data.phase;
+  const p = state.sym && data.phase_symmetric ? data.phase_symmetric : data.phase;
   const missing = [...new Set(SIDES.flatMap(s => [...p.pre[s].missing_dates, ...p.post[s].missing_dates]))];
   const symBtn = byId("phase-symmetric-toggle");
   symBtn.hidden = !data.phase_symmetric;
-  symBtn.classList.toggle("active", phaseSymmetric);
-  symBtn.textContent = phaseSymmetric ? "恢复前后各 7 天原始对比" : "去掉缺失日期再比（前后各 6 天）";
+  symBtn.classList.toggle("active", state.sym);
+  symBtn.textContent = state.sym ? "恢复前后各 7 天原始对比" : "去掉缺失日期再比（前后各 6 天）";
 
   text("phase-heading", data.event.name + "前后各 " + p.days + " 日话题占比对照");
   const notice = byId("phase-notice");
-  notice.classList.toggle("warn", missing.length > 0 && !phaseSymmetric);
-  if (missing.length && !phaseSymmetric) {
+  notice.classList.toggle("warn", missing.length > 0 && !state.sym);
+  if (missing.length && !state.sym) {
     notice.textContent = "新闻库缺少 " + missing.map(d => dayLabel(data.dates[d + 7])).join("、")
-      + " 记录，可点右上按钮去掉缺失日与对称日再比。";
+      + " 记录，可点右上按钮去掉缺失日与对称日再比（支持 URL 复现与撤销）。";
     notice.hidden = false;
-  } else if (phaseSymmetric) {
-    notice.textContent = "已剔除缺失日及其事件对称日，两侧各按 " + p.days + " 个完整自然日对比。";
+  } else if (state.sym) {
+    notice.textContent = "已剔除缺失日及其事件对称日（上方时间线斜纹标出），两侧各按 " + p.days + " 个完整自然日对比。";
     notice.hidden = false;
   } else {
     notice.hidden = true;
@@ -825,6 +914,9 @@ function renderPhase() {
     const head = element("div", "phase-side-head");
     const h3 = element("h3", "");
     h3.append(element("i", "legend-dot " + side.toLowerCase()), sideFull(side));
+    if (a.shares < 50 || b.shares < 50) {
+      h3.append(element("span", "small-sample-badge", "样本较少"));
+    }
     head.append(
       h3,
       element("span", "phase-kpis", "分享帖 " + fmt(a.shares) + " → " + fmt(b.shares) + " · 评论 " + fmt(a.comments) + " → " + fmt(b.comments) + " · 发言人 " + fmt(a.authors) + " → " + fmt(b.authors))
@@ -839,7 +931,7 @@ function renderPhase() {
 
     const tbody = element("tbody");
     topicOrder.forEach(t => {
-      const tr = element("tr");
+      const tr = element("tr", t === state.topic ? "selected" : "");
       const btn = element("button", "phase-topic-btn", topicName(t));
       btn.type = "button";
       btn.onclick = () => commit({ panel: "overview", topic: t, lo: -7, hi: 7, inspect: "" });
@@ -888,7 +980,7 @@ function renderEmotion() {
       b.type = "button";
       b.style.flexGrow = String(n);
       b.style.display = n ? "" : "none";
-      b.title = sideFull(side) + " · " + EMOTION_CN[EMOTION_KEYS[i]] + " " + n + "/" + e.n + "（" + pct(n, e.n) + "）";
+      b.title = sideFull(side) + " · " + EMOTION_CN[EMOTION_KEYS[i]] + " " + n + "/" + e.n + "（" + pct(n, e.n) + "）\n" + vaderTooltip();
       b.setAttribute("aria-label", b.title);
       b.classList.toggle("selected", state.sentiment === EMOTION_KEYS[i]);
       b.onclick = () => facetCommit({ sentiment: state.sentiment === EMOTION_KEYS[i] ? "" : EMOTION_KEYS[i] });
@@ -913,14 +1005,15 @@ function renderEmotion() {
 
 function renderWordPlot() {
   const info = data.text_analysis;
+  const isPhrases = state.mode === "phrases";
   document.querySelectorAll(".mode-btn").forEach(b => {
-    const on = b.dataset.termMode === termMode;
+    const on = b.dataset.termMode === state.mode;
     b.classList.toggle("active", on);
     b.setAttribute("aria-pressed", String(on));
   });
-  text("word-col-label", termMode === "phrases" ? "政治短语" : "词");
+  text("word-col-label", isPhrases ? "政治短语" : "词");
 
-  const sourceRows = termMode === "phrases" ? (info.phrases || []) : info.rows;
+  const sourceRows = isPhrases ? (info.phrases || []) : info.rows;
   const rows = sourceRows.slice(0, 10);
   const top = Math.max(1, ...rows.flatMap(r => [...r.rates, ...r.before_rates]).filter(x => x !== null));
   const unit = 10 ** Math.floor(Math.log10(top));
@@ -954,12 +1047,12 @@ function renderWordPlot() {
       }
     });
     b.append(element("span", "word-name", r.word), graph, element("b", "liberal", rate(r.rates[0])), element("b", "conservative", rate(r.rates[1])));
-    b.onclick = () => facetCommit({ token: state.token === r.word ? "" : r.word });
+    b.onclick = () => facetCommit({ token: state.token === r.word ? "" : r.word, mode: state.mode });
     return b;
   });
 
   if (!nodes.length) {
-    nodes.push(element("p", "empty-analysis", termMode === "phrases"
+    nodes.push(element("p", "empty-analysis", isPhrases
       ? "当前范围暂未达到双词政治短语对比门槛，可点击「看满 15 天」或切回单词榜。"
       : "当前样本较少，不足以生成高频差异榜。可点击「看满 15 天」或在右上搜索任意英文词。"));
   }
@@ -967,7 +1060,7 @@ function renderWordPlot() {
   text("word-foot", "样本基数：自由派 " + fmt(info.sizes.Liberal) + " / 保守派 " + fmt(info.sizes.Conservative) + " 条 · "
     + (info.pinned && !info.pinned.qualified ? "选定项移掉热帖后低于门槛，仍保留真实计数"
       : state.exclude ? "空心虚线圆为移掉热帖前频率"
-      : termMode === "phrases" ? "连续双词短语（≥6 条且 ≥4 人）按差距排序" : "按两边用词差距从大到小排"));
+      : isPhrases ? "连续双词短语（≥6 条且 ≥4 人）按差距排序" : "按两边用词差距从大到小排"));
 }
 
 function renderWordContext() {
@@ -994,9 +1087,19 @@ function renderWordContext() {
       cards.append(box);
     });
     summary.replaceChildren(header, cards);
-    const ce = info.emotion.Conservative;
-    if (state.exclude && ce.before_n && ce.n) {
-      summary.append(element("p", "panel-note foot-note", "移掉热帖后，保守派负面情绪由 " + pct(ce.before_counts[0], ce.before_n) + " 变为 " + pct(ce.counts[0], ce.n) + "。"));
+
+    if (state.exclude) {
+      const changes = SIDES.map(side => {
+        const em = info.emotion[side];
+        if (!em || !em.before_n || !em.n) return "";
+        const beforePct = (100 * em.before_counts[0] / em.before_n).toFixed(1);
+        const afterPct = (100 * em.counts[0] / em.n).toFixed(1);
+        if (em.before_n === em.n && beforePct === afterPct) return "";
+        return SIDE_CN[side] + "负面情绪由 " + beforePct + "% 变为 " + afterPct + "%";
+      }).filter(Boolean);
+      if (changes.length) {
+        summary.append(element("p", "panel-note foot-note", "移掉热帖后，" + changes.join("；") + "。"));
+      }
     }
   } else {
     summary.replaceChildren(element("p", "panel-note", "按各自样本量折算为每千条频率；点左侧任意词即可锁定并对照原句。"));
@@ -1008,8 +1111,8 @@ function renderWordContext() {
     const metaRow = element("div", "quote-source");
     metaRow.append(element("i", "legend-dot " + side.toLowerCase()), element("b", "", sideFull(side)), element("span", "", item ? item.date + " · " + topicName(item.topic) : "暂无命中"));
     if (item?.sentiment && EMOTION_CN[item.sentiment]) {
-      const tp = element("span", "tone-meta", "VADER：" + EMOTION_CN[item.sentiment]);
-      tp.title = "VADER 英文情感词典自动判定（反讽或反话可能存在误差）";
+      const tp = element("span", "tone-meta", "VADER 自动：" + EMOTION_CN[item.sentiment]);
+      tp.title = vaderTooltip();
       metaRow.append(tp);
     }
     const bq = element("blockquote", "");
@@ -1043,31 +1146,52 @@ function renderNetworkGraph() {
   const nodeLookup = Object.fromEntries((n.nodes || []).map(u => [u.id, u]));
   const isCrossMode = !state.direction || state.direction === "cross" || state.direction === "Liberal>Conservative" || state.direction === "Conservative>Liberal";
 
-  // Build left and right column nodes cleanly
   let leftUsers = [], rightUsers = [], leftTitle = "自由派用户", rightTitle = "保守派用户";
-  const topPairs = pairs.slice(0, 8);
+  let edgesToDraw = [];
+
   if (isCrossMode) {
+    const topPairs = pairs.slice(0, 8);
     const lSet = new Map(), rSet = new Map();
-    topPairs.forEach(p => {
+    topPairs.forEach((p, idx) => {
       const lId = p.group_a === "Liberal" ? p.a : p.b;
       const rId = p.group_a === "Conservative" ? p.a : p.b;
       lSet.set(lId, (lSet.get(lId) || 0) + p.n);
       rSet.set(rId, (rSet.get(rId) || 0) + p.n);
+      const lToR = p.group_a === "Liberal" ? p.ab : p.ba;
+      const rToL = p.group_a === "Liberal" ? p.ba : p.ab;
+      const edgeText = lToR && rToL ? `${lToR}⇄${rToL}` : lToR ? `${lToR}→` : `←${rToL}`;
+      edgesToDraw.push({ leftId: lId, rightId: rId, n: p.n, edgeText, pair: p, pairIdx: idx });
     });
     leftUsers = [...lSet.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([id, w]) => ({ id, w, group: "Liberal" }));
     rightUsers = [...rSet.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([id, w]) => ({ id, w, group: "Conservative" }));
   } else {
     leftTitle = "发出回复";
     rightTitle = "被回复对象";
-    const sSet = new Map(), tSet = new Map();
-    topPairs.forEach(p => {
+    // Build true directed edges first so counts never merge reverse directions or dangle endpoints.
+    const dirMap = new Map();
+    pairs.forEach((p, idx) => {
       p.replies.forEach(r => {
-        sSet.set(r.source, { id: r.source, w: (sSet.get(r.source)?.w || 0) + 1, group: r.source_group });
-        tSet.set(r.target, { id: r.target, w: (tSet.get(r.target)?.w || 0) + 1, group: r.target_group });
+        const key = `${r.source}>${r.target}`;
+        const prev = dirMap.get(key);
+        if (prev) prev.n += 1;
+        else dirMap.set(key, {
+          leftId: r.source, rightId: r.target,
+          leftGroup: r.source_group, rightGroup: r.target_group,
+          n: 1, pair: p, pairIdx: idx,
+        });
       });
     });
-    leftUsers = [...sSet.values()].sort((a, b) => b.w - a.w || a.id.localeCompare(b.id)).slice(0, 7);
-    rightUsers = [...tSet.values()].sort((a, b) => b.w - a.w || a.id.localeCompare(b.id)).slice(0, 7);
+    edgesToDraw = [...dirMap.values()]
+      .sort((a, b) => b.n - a.n || a.leftId.localeCompare(b.leftId) || a.rightId.localeCompare(b.rightId))
+      .slice(0, 8)
+      .map(e => ({ ...e, edgeText: `${e.n}→` }));
+    const lSet = new Map(), rSet = new Map();
+    edgesToDraw.forEach(e => {
+      lSet.set(e.leftId, { id: e.leftId, w: (lSet.get(e.leftId)?.w || 0) + e.n, group: e.leftGroup });
+      rSet.set(e.rightId, { id: e.rightId, w: (rSet.get(e.rightId)?.w || 0) + e.n, group: e.rightGroup });
+    });
+    leftUsers = [...lSet.values()].sort((a, b) => b.w - a.w || a.id.localeCompare(b.id));
+    rightUsers = [...rSet.values()].sort((a, b) => b.w - a.w || a.id.localeCompare(b.id));
   }
 
   const maxRows = Math.max(leftUsers.length, rightUsers.length, 1);
@@ -1089,69 +1213,46 @@ function renderNetworkGraph() {
   });
 
   const svg = svgEl("svg", { class: "network-svg", viewBox: `0 0 ${W} ${H}` });
-  // Column headers
   svg.append(
     svgEl("text", { class: "net-col-title", x: lx, y: 14, "text-anchor": "end" }, leftTitle),
-    svgEl("text", { class: "net-col-title", x: rx, y: 14, "text-anchor": "start" }, rightTitle)
-  );
-
-  // Subtle vertical axis hairlines
-  svg.append(
+    svgEl("text", { class: "net-col-title", x: rx, y: 14, "text-anchor": "start" }, rightTitle),
     svgEl("line", { x1: lx, y1: 22, x2: lx, y2: H - 12, stroke: "#eceae4", "stroke-width": 1 }),
     svgEl("line", { x1: rx, y1: 22, x2: rx, y2: H - 12, stroke: "#eceae4", "stroke-width": 1 })
   );
 
-  const maxN = Math.max(1, ...topPairs.map(p => p.n));
-
-  // Draw connecting Bezier arcs
-  topPairs.forEach((p, idx) => {
-    let p1, p2, edgeText;
-    if (isCrossMode) {
-      const lId = p.group_a === "Liberal" ? p.a : p.b;
-      const rId = p.group_a === "Conservative" ? p.a : p.b;
-      p1 = posL.get(lId);
-      p2 = posR.get(rId);
-      const lToR = p.group_a === "Liberal" ? p.ab : p.ba;
-      const rToL = p.group_a === "Liberal" ? p.ba : p.ab;
-      edgeText = lToR && rToL ? `${lToR}⇄${rToL}` : lToR ? `${lToR}→` : `←${rToL}`;
-    } else {
-      const r0 = p.replies[0];
-      p1 = posL.get(r0.source);
-      p2 = posR.get(r0.target);
-      edgeText = `${p.n}→`;
-    }
+  const maxN = Math.max(1, ...edgesToDraw.map(e => e.n));
+  edgesToDraw.forEach(e => {
+    const p1 = posL.get(e.leftId), p2 = posR.get(e.rightId);
     if (!p1 || !p2) return;
     const midX = (p1.x + p2.x) / 2;
     const d = `M ${p1.x} ${p1.y} C ${midX} ${p1.y}, ${midX} ${p2.y}, ${p2.x} ${p2.y}`;
-    const sw = 1.2 + (p.n / maxN) * 3.0;
-    const isAct = idx === activePairIdx;
+    const sw = 1.2 + (e.n / maxN) * 3.0;
+    const isAct = e.pairIdx === activePairIdx;
     const path = svgEl("path", {
       d,
       class: "net-edge" + (isCrossMode ? " cross" : "") + (isAct ? " active-edge" : ""),
       "stroke-width": sw.toFixed(2),
       opacity: isAct ? 0.92 : 0.48
     });
-    path.addEventListener("pointermove", e => tooltip(e, `${p.a} ⇄ ${p.b}\n共 ${p.n} 条直接回复 · ${topicName(p.topic)}\n点击在右侧阅读该组对话`));
+    path.addEventListener("pointermove", ev => tooltip(ev, `${e.leftId} ${isCrossMode ? "⇄" : "→"} ${e.rightId}\n共 ${e.n} 条直接回复 · ${topicName(e.pair.topic)}\n点击在右侧阅读对应对话`));
     path.addEventListener("pointerleave", hideTip);
-    path.onclick = () => { hideTip(); activePairIdx = idx; renderPair(); renderNetworkGraph(); };
+    path.onclick = () => { hideTip(); activePairIdx = e.pairIdx; renderPair(); renderNetworkGraph(); };
     svg.append(path);
 
-    // Show clean midpoint badge ONLY for active pair or multi-turn bridges (zero overlap!)
-    if (isAct || p.n >= 2) {
+    if (isAct || e.n >= 2) {
       const my = (p1.y + p2.y) / 2;
-      const pillW = Math.max(24, edgeText.length * 7.5 + 8);
+      const pillW = Math.max(24, e.edgeText.length * 7.5 + 8);
       svg.append(
         svgEl("rect", { x: midX - pillW / 2, y: my - 8.5, width: pillW, height: 17, fill: "#ffffff", stroke: isAct ? ACCENT : "#dcdad3", "stroke-width": 1 }),
-        svgEl("text", { class: "net-edge-label", x: midX, y: my + 3.5, "text-anchor": "middle" }, edgeText)
+        svgEl("text", { class: "net-edge-label", x: midX, y: my + 3.5, "text-anchor": "middle" }, e.edgeText)
       );
     }
   });
 
-  // Draw User Nodes (clickable for MCV author filter!)
   const drawNode = (pt, sideAlign) => {
     const info = nodeLookup[pt.id];
     const r = 4.5 + Math.min(6, Math.sqrt(pt.w) * 2.2);
-    const isSel = state.author === pt.id;
+    const isSel = state.user === pt.id || state.author === pt.id || state.target === pt.id;
     const g = svgEl("g", { class: "net-node" + (isSel ? " selected" : ""), "data-uid": pt.id, tabindex: "0", role: "button" });
     g.append(svgEl("circle", {
       cx: pt.x, cy: pt.y, r: r.toFixed(1),
@@ -1166,14 +1267,17 @@ function renderNetworkGraph() {
         info ? `发 ${info.sent} · 收 ${info.received}` : `${pt.w} 条`)
     );
     const tipText = info
-      ? `${pt.id}（${SIDE_CN[pt.group]}）\n发出 ${info.sent} 条 · 收到 ${info.received} 条\n事件前 60 天历史发帖 自由/保守：${info.history[0]}/${info.history[1]}\n点击联动筛选全页`
-      : `${pt.id}（${SIDE_CN[pt.group]}）· 点击联动筛选全页`;
+      ? `${pt.id}（${SIDE_CN[pt.group]}）\n发出 ${info.sent} 条 · 收到 ${info.received} 条\n事件前 60 天历史发帖 自由/保守：${info.history[0]}/${info.history[1]}\n点击筛选与该用户相关的全部回复`
+      : `${pt.id}（${SIDE_CN[pt.group]}）· 点击筛选相关回复`;
     g.addEventListener("pointermove", e => tooltip(e, tipText));
     g.addEventListener("pointerleave", hideTip);
     g.onclick = () => {
       hideTip();
-      facetCommit({ author: state.author === pt.id ? "" : pt.id, target: "", direction: state.direction || "cross" });
+      facetCommit({ user: state.user === pt.id ? "" : pt.id, author: "", target: "", direction: state.direction || "cross" });
     };
+    g.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); g.onclick(); }
+    });
     svg.append(g);
   };
 
@@ -1203,7 +1307,7 @@ function renderNetwork() {
       element("small", "", "跨派占比 " + pct(c.cross, c.eligible) + (c.eligible > 0 && c.eligible < 50 ? " · 样本较少" : ""))
     );
     b.title = "点击筛选发生在该社区的直接回复（再次点击取消）\n跨派 " + c.cross + " / 可判定 " + c.eligible + "（历史抽样 " + c.sampled + "/" + c.all + "）";
-    b.onclick = () => facetCommit({ location: isSel ? "" : side, side, author: "", target: "" });
+    b.onclick = () => facetCommit({ location: isSel ? "" : side, side, author: "", target: "", user: "" });
     return b;
   }));
 
@@ -1226,18 +1330,20 @@ function renderNetwork() {
       btn.type = "button";
       btn.title = directionName(dir) + " · " + n.matrix[i][j] + " 条";
       btn.setAttribute("aria-label", btn.title);
-      btn.onclick = () => facetCommit({ direction: state.direction === dir ? "" : dir, author: "", target: "" });
+      btn.onclick = () => facetCommit({ direction: state.direction === dir ? "" : dir, author: "", target: "", user: "" });
       grid.append(btn);
     });
   });
   byId("reply-matrix").replaceChildren(grid);
 
   text("cross-filter", state.direction === "cross" ? "全部方向" : "只看跨派");
+  const fn = n.funnel?.total;
   text("network-coverage", n.eligible
-    ? "可判定双方立场共 " + fmt(n.eligible) + " 条（抽查 " + fmt(n.sampled) + " / " + fmt(n.all) + "）"
+    ? "可判定双方立场共 " + fmt(n.eligible) + " 条（抽查 " + fmt(n.sampled) + "/" + fmt(n.all)
+      + (fn ? "；因历史<5条剔除 " + fmt(fn.insufficient) + " 条，混合立场 " + fmt(fn.mixed) + " 条" : "") + "）"
     : "没有双方均能判定立场的直接回复");
   text("ranking-title", state.direction && state.direction !== "cross" ? "所选方向互动关系图" : "跨派互动关系图");
-  byId("clear-author").disabled = !state.author && !state.target;
+  byId("clear-author").disabled = !state.author && !state.target && !state.user;
 
   renderNetworkGraph();
 
@@ -1247,7 +1353,7 @@ function renderNetwork() {
       ...n.reply_terms.slice(0, 6).map(r => {
         const b = element("button", "", r.word + " (" + r.count + ")");
         b.type = "button";
-        b.onclick = () => facetCommit({ panel: "words", token: r.word, direction: state.direction || "cross" });
+        b.onclick = () => facetCommit({ panel: "words", token: r.word, direction: state.direction || "cross", mode: "words" });
         return b;
       })
     );
@@ -1315,7 +1421,6 @@ function renderPair() {
     return clean.length > 260 ? clean.slice(0, 256).replace(/\s+\S*$/, "") + "…" : clean;
   };
 
-  // Show up to 2 real turns inline so user gets immediate investigative depth!
   const cards = pair.replies.slice(0, 2).map(turn => {
     const card = element("article", "transcript-card");
     const parentMeta = element("div", "turn-meta");
@@ -1348,6 +1453,7 @@ function renderFilters() {
     direction: directionName(state.direction),
     author: "回复人：" + state.author,
     target: "对象：" + state.target,
+    user: "相关用户：" + state.user,
     location: "社区：" + (SIDE_CN[state.location] || "")
   };
   const chips = [];
@@ -1425,14 +1531,13 @@ function render() {
     b.setAttribute("aria-pressed", String(on));
   });
 
-  // Show/hide panels cleanly
-  byId("upper-views").hidden = state.panel === "phase";
+  // Upper timeline stays visible across ALL 4 panels (compact full-width mode on phase desk).
+  byId("upper-views").hidden = false;
   byId("overview-panel").hidden = state.panel !== "overview";
   byId("phase-panel").hidden = state.panel !== "phase";
   byId("words-panel").hidden = state.panel !== "words";
   byId("replies-panel").hidden = state.panel !== "replies";
 
-  // Edition date & scope
   const timeEl = byId("edition-date");
   timeEl.dateTime = data.dates[state.lo + 7];
   timeEl.textContent = single
@@ -1442,23 +1547,28 @@ function render() {
   text("selected-date", single && state.lo === 0 ? data.event.label : dateRange);
   text("scope-note", state.topic >= 0 ? "话题：" + topicName(state.topic) : "全部新闻话题");
 
-  // Timeline copy
   text("timeline-heading", data.event.name + "前后 15 日" + METRICS[state.metric]);
   text("scale-toggle", state.same ? "统一刻度" : "独立刻度");
   byId("scale-toggle").setAttribute("aria-pressed", String(state.same));
-  text("range-label", dateRange);
+  text("range-label", state.panel === "phase"
+    ? (state.sym && data.phase_symmetric ? "对称前后各 6 日" : "事前 7 日 vs 事后 7 日")
+    : dateRange);
   byId("all-dates").disabled = state.lo === -7 && state.hi === 7;
-  text("timeline-note", state.metric === "shares"
-    ? "全库分享帖 · 无记录为原库缺失日"
-    : hasFacets()
-      ? "深色为命中 · 浅色为同题背景" + (removed ? " · 虚线为移掉前" : "")
-      : data.inspected
-        ? "黑条为所选单帖每日贡献"
-        : removed
-          ? "斜纹虚线为移掉前原始数量"
-          : state.topic >= 0
-            ? "灰框为全话题背景 · 点选或拖选日期"
-            : "点选或拖选日期 · 上为自由派，下为保守派");
+  text("timeline-note", state.panel === "phase"
+    ? (state.sym && data.phase_symmetric ? "斜纹为对称剔除日 · 与下方对比表共享事件与剔除状态" : "淡赭为事前、淡绿为事后 · 点选或拖选日期可切换下钻")
+    : state.metric === "shares"
+      ? "全库分享帖 · 无记录为原库缺失日"
+      : state.metric === "weighted"
+        ? "按抽样概率倒数（1/p）加权估算 · 仅供宏观量级参考"
+        : hasFacets()
+          ? "深色为命中 · 浅色为同题背景" + (removed ? " · 虚线为移掉前" : "")
+          : data.inspected
+            ? "黑条为所选单帖每日贡献"
+            : removed
+              ? "斜纹虚线为移掉前原始数量"
+              : state.topic >= 0
+                ? "灰框为全话题背景 · 点选或拖选日期"
+                : "点选或拖选日期 · 上为自由派，下为保守派");
 
   text("concentration-heading", hasFacets() ? "命中评论的帖子占比" : "单帖评论占比");
   text("topics-heading", "新闻话题分布");
@@ -1498,17 +1608,28 @@ function closeDrawer() {
 }
 
 function showMethodology() {
+  const sa = meta?.sentiment_audit;
+  const ta = meta?.topic_audit;
+  const vText = sa
+    ? `120 条分层样本复核结果：总体精确一致率 ${(sa.exact_agreement_rate * 100).toFixed(1)}%（${sa.exact_agreement}/${sa.total}），排除混合/语境不足后的三类一致率 ${(sa.clear_agreement_rate * 100).toFixed(1)}%（${sa.clear_agreement}/${sa.clear_total}）。其中 VADER 负面精确率 ${(sa.by_vader_class.negative.precision * 100).toFixed(1)}%、中性 ${(sa.by_vader_class.neutral.precision * 100).toFixed(1)}%、正面仅 ${(sa.by_vader_class.positive.precision * 100).toFixed(1)}%。反讽辱骂（如 “brainwashed clown” 被判正面）及制度陈述均存在显著误差，因此界面将情绪标注显式标为「VADER 自动」。`
+    : "情绪由 VADER 按 ±0.05 阈值自动判定，因政治评论常见反讽与引用，存在显著误差。";
+  const tText = ta
+    ? `采用改进版 TF-IDF + NMF（k=${ta.selected}，双随机种子 Jaccard=1.0000，簇间平均重叠 0.0019），通过域名级 10-word 滑动窗口去重消除晚抓取网站推荐侧栏噪声，并补充口语泛词停用词消除泛词退化簇，得到 10 个命名议题及未归类项。`
+    : "10 个新闻话题及未归类项由 NMF 主题模型基于原新闻正文训练得到。";
+
   openDrawer("METHODOLOGY & DATA NOTES", "数据来源与统计口径说明", [
     element("p", "", "本系统对比美国 Reddit 自由派社区（r/Liberal）与保守派社区（r/Conservative）在 2020 年美国大选（10/27–11/10）与 2021 年国会大厦事件（12/30–1/13）两个 15 天窗口内的讨论变化，所有日期按美国东部自然日统计。"),
-    element("h3", "", "1. 抽样方式与为什么两社区条数悬殊"),
-    element("p", "", "新闻分享帖使用完整事件窗新闻库。评论抓取方面，r/Liberal 有评论的匹配帖全部收录；r/Conservative 发帖量极大，按分享日分层、固定随机种子每天最多抽取 8 篇匹配帖。因此两社区的原始评论条数不能直接比大小，词频、情绪与话题占比均按各自样本总量换算后再比较。"),
-    element("h3", "", "2. 「移掉此帖对照」是怎么计算的"),
-    element("p", "", "支持连续移掉 1 至多篇热帖。每次移除按帖子唯一编号固定扣除它在所有日期产生的评论（切换日期或话题后依然保持移掉状态），用于检验表面看起来很剧烈的声量峰值或用词差距，是不是其实只靠少数爆款帖子撑起来的。新闻分享帖总量保持原库口径不变。"),
-    element("h3", "", "3. 话题归类、用词/短语差距与情绪抽查"),
-    element("p", "", "10 个新闻话题及未归类项由 NMF 主题模型基于原新闻正文训练得到，评论沿用所属新闻帖的主话题。词频统计为「每 1,000 条评论中含该词/短语的条数」，按平滑对数优势比排序：单词榜要求合计至少 20 次且涉及至少 5 位作者；双词政治短语榜（如 term limits、electoral college）要求至少 6 次且涉及至少 4 位作者。情绪由 VADER 按 ±0.05 阈值自动判定；因政治评论常见反讽与引用，项目已同步建立 120 条分层抽查表（sentiment_review.csv）供人工复核误差。"),
-    element("h3", "", "4. 跨派别直接回复是怎么判定的"),
-    element("p", "", "仅统计同帖内真实的父子直接回复。为了判断回复双方的历史立场，系统回查两人在事件前 60 天内在这两个社区的历史发言：合计至少 5 条且单侧占比达到设定门槛（默认 ≥80%，可切换 ≥70% 或 ≥90% 做稳健性检查）才判定为自由派或保守派。自由派社区全部直接回复均查历史，保守派社区按固定哈希抽查约 24%。所有用户编号均已匿名化处理。"),
-    element("p", "", "原始资料来自公开学术库 Reddit Ideology Database v2（Ravi & Vela, 2023）与 Arctic Shift 历史档案。")
+    element("h3", "", "1. 数据集版本与逆概率加权"),
+    element("p", "", "课程题库链接指向 Reddit Ideology Database v1，本项目实际采用同源官方更新版 v2（SHA-256: 034ccf05…a14，226,010 条新闻分享记录），并与 Arctic Shift 历史档案联合匹配真实父子评论树。评论抓取方面，r/Liberal 有评论的匹配帖全取；r/Conservative 每天最多随机抽取 8 篇，原始条数不可直接比较。时间线提供「加权估算」口径（按 1/p 逆抽样概率加权），仅供宏观量级参考。"),
+    element("h3", "", "2. 主题建模与词频统一口径"),
+    element("p", "", tText + " 评论继承所在新闻帖的主话题（存在跨题跑题误差，已在分析路径中核实说明）。单词与连续双词政治短语使用前后端完全统一的停用词与正则抽取，均按每 1,000 条评论的命中率折算并按平滑对数优势比排序（单词 ≥20 条且 ≥5 人；双词短语 ≥6 条且 ≥4 人）。"),
+    element("h3", "", "3. VADER 情感误差实测"),
+    element("p", "", vText),
+    element("h3", "", "4. 跨派别直接回复与 0 跨派三重混杂"),
+    element("p", "", "仅统计同帖内真实父子直接回复，并回查双方事件前 60 天在这两个社区的历史发言（合计 ≥5 条且单侧占比达到设定门槛，默认 ≥80%，可切换 ≥70%/≥90%）。观察到 r/Conservative 跨派为 0/356 条，受三重结构混杂影响：① 保守派联合抽样率极低（每日抽 8 篇 × 回复再抽 24%，不足 1%）；② 大选与国会期间大量帖子开启 Flaired Users Only 准入限制；③ 历史立场仅检索 r/Liberal 与 r/Conservative，未纳入 r/politics、r/democrats，致使大批用户因历史 <5 条被剔除。因此该 0 值不可简单解读为社区封闭程度。"),
+    element("h3", "", "5. 「移掉此帖对照」"),
+    element("p", "", "支持连续移掉 1 至 10 篇热帖，按帖子唯一编号固定扣除它在全部日期产生的评论，检验宏观峰值或高频用词差距是否仅由少数爆款驱动。新闻分享帖总量保持原库口径不变。"),
+    element("p", "", "原始资料来源：Reddit Ideology Database v2（Ravi & Vela, 2023）与 Arctic Shift 历史档案。")
   ]);
 }
 
@@ -1559,7 +1680,7 @@ function showExamples(fromWords = false) {
     if (!source[c].length) nodes.push(element("p", "", "当前条件下暂无评论。"));
     source[c].forEach(item => {
       const q = element("div", "detail-quote " + c.toLowerCase());
-      const metaLine = item.date + " · " + topicName(item.topic) + (item.sentiment && EMOTION_CN[item.sentiment] ? " · 情绪偏" + EMOTION_CN[item.sentiment] : "");
+      const metaLine = item.date + " · " + topicName(item.topic) + (item.sentiment && EMOTION_CN[item.sentiment] ? " · VADER 自动：" + EMOTION_CN[item.sentiment] : "");
       const body = element("p", "");
       appendFormattedText(body, item.full, item.highlight || "");
       q.append(element("small", "", metaLine), body);
@@ -1589,7 +1710,7 @@ function showPair(pair) {
     btn.type = "button";
     btn.onclick = () => {
       closeDrawer();
-      facetCommit({ author: source, target, direction: state.direction || "", location: pair.community, side: pair.community });
+      facetCommit({ author: source, target, user: "", direction: state.direction || "", location: pair.community, side: pair.community });
     };
     actions.append(btn);
   });
@@ -1613,22 +1734,26 @@ function showNetwork() {
   const n = data.network, nodes = [];
   nodes.push(element("p", "", "当前范围能判断双方立场的直接回复共 " + n.eligible + " 条，其中跨派回复 " + n.cross + " 条（" + pct(n.cross, n.eligible)
     + "）。按同帖内有向用户对去重后为 " + n.unique_cross_directions + "/" + n.unique_directions + "；跨派无向用户对共 " + n.unique_cross_pairs + " 对。"));
+  if (n.funnel?.total) {
+    const f = n.funnel.total;
+    nodes.push(element("p", "", `样本漏斗：全部直接回复 ${fmt(f.all)} 条 → 抽取查询历史 ${fmt(f.sampled)} 条（未抽样 ${fmt(f.unsampled)} 条）→ 历史不足 <5 条剔除 ${fmt(f.insufficient)} 条、混合立场 ${fmt(f.mixed)} 条 → 最终可判定双方立场 ${fmt(f.eligible)} 条。`));
+  }
   const dirs = element("div", "dialog-actions");
   ["cross", ...SIDES.flatMap(a => SIDES.map(b => a + ">" + b))].forEach(d => {
     const btn = element("button", "editorial-link", directionName(d));
     btn.type = "button";
-    btn.onclick = () => { closeDrawer(); facetCommit({ direction: d, author: "", target: "" }); };
+    btn.onclick = () => { closeDrawer(); facetCommit({ direction: d, author: "", target: "", user: "" }); };
     dirs.append(btn);
   });
   nodes.push(dirs);
   if (n.ranking.length) {
-    nodes.push(element("h3", "", "匿名用户完整排名"));
+    nodes.push(element("h3", "", "匿名用户完整排名（按发出回复数）"));
     n.ranking.forEach(r => {
       const b = element("button", "detail-row");
       b.type = "button";
       b.append(element("strong", "", "第 " + r.rank + " 名 · " + r.id + "（" + SIDE_CN[r.group] + "）"),
         element("span", "", "发出 " + r.n + " 次回复 · 涉及 " + r.others + " 位对象"));
-      b.onclick = () => { closeDrawer(); facetCommit({ author: r.id, target: "", direction: state.direction || "cross" }); };
+      b.onclick = () => { closeDrawer(); facetCommit({ author: r.id, target: "", user: "", direction: state.direction || "cross" }); };
       nodes.push(b);
     });
   }
@@ -1669,7 +1794,7 @@ function showNetworkTopics(sort = "count") {
       element("strong", "", r.name + " · 跨派 " + r.cross + " / " + r.n + "（" + pct(r.cross, r.n) + "）"),
       element("span", "", "来自 " + r.threads + " 篇帖" + (r.n < 50 || r.threads < 5 ? " · 样本较少" : ""))
     );
-    b.onclick = () => { closeDrawer(); facetCommit({ topic: r.id, author: "", target: "" }); };
+    b.onclick = () => { closeDrawer(); facetCommit({ topic: r.id, author: "", target: "", user: "" }); };
     nodes.push(b);
   });
   openDrawer("TOPICS × CROSS-TALK", "各新闻话题的跨派回复情况", nodes);
@@ -1722,7 +1847,9 @@ timeline.addEventListener("pointerup", () => {
   const ended = drag;
   drag = null;
   hideTip();
-  commit({ lo: Math.min(ended.start, ended.end), hi: Math.max(ended.start, ended.end), side: ended.side, inspect: "" });
+  const next = { lo: Math.min(ended.start, ended.end), hi: Math.max(ended.start, ended.end), side: ended.side, inspect: "" };
+  if (state.panel === "phase") next.panel = "overview";
+  commit(next);
   drawTimeline();
 });
 timeline.addEventListener("pointercancel", () => { drag = null; drawTimeline(); });
@@ -1745,11 +1872,12 @@ timeline.addEventListener("keydown", e => {
 /* ─── GLOBAL CONTROL BINDINGS ─── */
 document.querySelectorAll(".events [data-event]").forEach(b => b.onclick = () => {
   if (b.dataset.event !== state.event) {
-    commit({ event: b.dataset.event, lo: 0, hi: 0, topic: -1, exclude: "", inspect: "", ...CLEAR_FACETS });
+    commit({ event: b.dataset.event, lo: 0, hi: 0, topic: -1, exclude: "", inspect: "", sym: false, ...CLEAR_FACETS });
   }
 });
 document.querySelectorAll(".metrics [data-metric]").forEach(b => b.onclick = () => {
-  commit({ metric: b.dataset.metric, ...(b.dataset.metric !== "comments" ? CLEAR_FACETS : {}) });
+  const m = b.dataset.metric;
+  commit({ metric: m, ...(m !== "comments" && m !== "weighted" ? CLEAR_FACETS : {}) });
 });
 document.querySelectorAll(".analysis-tabs [data-panel]").forEach(b => b.onclick = () => commit({ panel: b.dataset.panel }));
 document.querySelectorAll(".side-btn").forEach(b => b.onclick = () => commit({ side: b.dataset.side, inspect: "" }));
@@ -1768,14 +1896,22 @@ byId("toggle").onclick = () => {
 byId("restore-excluded").onclick = () => { if (!loading) commit({ exclude: "", inspect: "" }); };
 document.querySelectorAll(".finding-btn").forEach(b => b.onclick = () => {
   const f = FINDINGS[b.dataset.finding];
-  if (f) { phaseSymmetric = false; activePairIdx = 0; commit(f); }
+  if (f) { activePairIdx = 0; commit(f); }
 });
 document.querySelectorAll(".mode-btn").forEach(b => b.onclick = () => {
-  termMode = b.dataset.termMode;
-  if (state.panel === "words") renderWordPlot();
+  commit({ mode: b.dataset.termMode });
 });
-byId("undo").onclick = () => { if (undoStack.length) { keyAnchor = keyCursor = null; state = undoStack.pop(); refresh(); } };
-byId("reset").onclick = () => { phaseSymmetric = false; activePairIdx = 0; commit(DEFAULT); };
+byId("undo").onclick = () => {
+  if (!undoStack.length) return;
+  keyAnchor = keyCursor = null;
+  const prev = undoStack.pop();
+  const serverKeys = Object.keys(state).filter(k => !["same", "panel", "sym", "mode"].includes(k));
+  const needsFetch = serverKeys.some(k => prev[k] !== state[k]);
+  state = prev;
+  if (needsFetch) refresh();
+  else { saveURL(); render(); }
+};
+byId("reset").onclick = () => { activePairIdx = 0; commit(DEFAULT); };
 byId("copy-link").onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); text("status", "当前页面链接已复制"); }
   catch { window.prompt("复制当前分析链接", location.href); }
@@ -1784,21 +1920,21 @@ byId("show-posts").onclick = () => data && showPosts();
 byId("all-topics").onclick = () => data && showTopics();
 byId("words-all-topics").onclick = () => data && showTopics();
 byId("phase-compare").onclick = () => commit({ panel: "phase" });
-byId("phase-symmetric-toggle").onclick = () => { phaseSymmetric = !phaseSymmetric; renderPhase(); renderLeadCopy(); };
+byId("phase-symmetric-toggle").onclick = () => commit({ sym: !state.sym });
 byId("more-comments").onclick = () => data && showExamples(false);
 byId("lead-post-title").onclick = () => showLead();
 byId("word-search").onsubmit = e => {
   e.preventDefault();
   const word = byId("word-input").value.trim().toLowerCase().replace(/\s+/g, " ");
   if (word && !/^[\w' -]{1,80}$/.test(word)) { text("status", "请输入英文词或短语"); return; }
-  facetCommit({ token: word });
+  facetCommit({ token: word, ...(word ? { mode: word.includes(" ") ? "phrases" : "words" } : {}) });
 };
 byId("clear-word").onclick = () => commit({ token: "", inspect: "" });
 byId("emotion-scope").onclick = () => commit({ emotion_scope: state.emotion_scope === "all" ? "word" : "all" });
 byId("word-more").onclick = () => data && showExamples(true);
-byId("threshold").onchange = e => commit({ threshold: Number(e.target.value), author: "", target: "", inspect: "" });
-byId("cross-filter").onclick = () => facetCommit({ direction: state.direction === "cross" ? "" : "cross", author: "", target: "" });
-byId("clear-author").onclick = () => commit({ author: "", target: "", inspect: "" });
+byId("threshold").onchange = e => commit({ threshold: Number(e.target.value), author: "", target: "", user: "", inspect: "" });
+byId("cross-filter").onclick = () => facetCommit({ direction: state.direction === "cross" ? "" : "cross", author: "", target: "", user: "" });
+byId("clear-author").onclick = () => commit({ author: "", target: "", user: "", inspect: "" });
 byId("network-more").onclick = () => data && showNetwork();
 byId("network-topics").onclick = () => data && showNetworkTopics();
 byId("pair-more").onclick = () => data && showPair(data.network.pairs[activePairIdx]);

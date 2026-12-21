@@ -1,24 +1,24 @@
 """Build anonymous analysis tables with explicit sampling and reply denominators."""
-from collections import Counter
 from datetime import datetime, timedelta
-from pathlib import Path
-import json
-import re
-import html
 import hashlib
+import html
+import json
+from pathlib import Path
+import re
+import sys
 
 import pandas as pd
-from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 
-from acquire_archive import RAW, EVENTS, EASTERN, ROOT, seconds, save, read
+from acquire_archive import RAW, EVENTS, EASTERN, ROOT, save, read
 from history import (threads, valid_comment, candidate_edges, selected_edge, edge_probability,
                      label, pseudonym)
 
+# Reuse the single canonical unigram/bigram extractor from the serving layer.
+sys.path.insert(0, str(ROOT.parent / "03_可视分析系统"))
+from analytics import extract_unigrams, extract_bigrams  # noqa: E402
+
 P = ROOT / "处理后数据"
-STOP = set(ENGLISH_STOP_WORDS) | {"im", "ive", "dont", "didnt", "doesnt", "thats", "youre",
-        "going", "actually", "really", "think", "know", "way", "let", "got", "make", "thing",
-        "things", "say", "said", "people", "like", "time", "want", "need", "fuck", "fucking"}
 
 
 def clean_body(body):
@@ -27,13 +27,6 @@ def clean_body(body):
     body = re.sub(r"https?://\S+|\[([^\]]+)\]\([^)]*\)", " ", body)
     body = re.sub(r"(?i)(?:/u/|\bu/)[a-z0-9_-]+", "[user]", body)
     return re.sub(r"\s+", " ", body).strip()
-
-
-def words(body):
-    lexemes = re.findall(r"[a-zA-Z][a-zA-Z'-]{1,28}", body.lower())
-    tokens = {w for w in lexemes if w not in STOP and not w.startswith("'") and w != "user"}
-    phrases = {a + " " + b for a, b in zip(lexemes, lexemes[1:]) if a in tokens and b in tokens}
-    return sorted(tokens | phrases)
 
 
 def scope(timestamp, event):
@@ -63,7 +56,6 @@ def main():
     sentiment = SentimentIntensityAnalyzer()
     comments_out, edges_out, thread_out = [], [], []
     samples = read(RAW / "primary_sample.json")
-    by_article = {a["article_id"]: a for a in samples}
     seen_comments = set()
     metadata, audit = {}, []
     for row, match, comments in threads():
@@ -96,7 +88,8 @@ def main():
                                  "offset": offset, "phase": phase, "topic": topic,
                                  "comment": opaque(event, comment["id"], "C-"), "thread": thread_id,
                                  "author": "U-" + pseudonym(event, comment["author"])[:10],
-                                 "text": body, "tokens": words(body), "sentiment": score,
+                                 "text": body, "tokens": extract_unigrams(body),
+                                 "bigrams": extract_bigrams(body), "sentiment": score,
                                  "sentiment_class": "negative" if score <= -.05 else "positive" if score >= .05 else "neutral",
                                  "domain": art["domain"], "weight": 1 / row["probability"]})
     comment_set = {c["comment"] for c in comments_out}
