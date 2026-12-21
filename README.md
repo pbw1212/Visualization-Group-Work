@@ -30,6 +30,15 @@
 
 ---
 
+## 在线演示
+
+无需本地环境即可直接访问已部署的静态在线版本（与本地 FastAPI 版本功能与计算结果一致，全部筛选、分词统计、情绪汇总与跨派回复网络均在浏览器端完成）：
+
+- **Hugging Face Space**：[https://huggingface.co/spaces/futility/the-reddit-review](https://huggingface.co/spaces/futility/the-reddit-review)
+- **直连页面**：[https://futility-the-reddit-review.static.hf.space/index.html](https://futility-the-reddit-review.static.hf.space/index.html)
+
+---
+
 ## 快速运行
 
 本仓库已内置运行网页所需的全部**匿名化处理后数据**（约 4.2 MB），克隆后无需重新下载原始语料即可直接运行。
@@ -53,16 +62,24 @@ python -B .\03_可视分析系统\server.py
 
 启动后浏览器访问 [http://127.0.0.1:8768/](http://127.0.0.1:8768/)；按 `Ctrl+C` 停止服务。
 
-### 容器化在线部署（Hugging Face Spaces / Render）
+### 静态站点打包（Hugging Face Static Spaces / 任意静态托管）
 
-仓库根目录已提供轻量 [Dockerfile](Dockerfile) 与 [.dockerignore](.dockerignore)（仅安装核心服务依赖，默认监听 `0.0.0.0:7860` 并读取 `PORT` 环境变量）：
+```bash
+python3 -B 03_可视分析系统/build_static.py --out <输出目录> --hf-readme
+```
+
+该脚本导出 `index.html`、`style.css`、`app.js`、`static-engine.js` 与紧凑化 `data.json`（约 2.97 MB），可直接部署至 Hugging Face Static Spaces 或任意静态文件服务器（无需后端进程，无冷启动休眠）。
+
+### 容器化在线部署（Render / Docker）
+
+仓库根目录提供轻量 [Dockerfile](Dockerfile)、[.dockerignore](.dockerignore) 与 [render.yaml](render.yaml)（默认监听 `0.0.0.0:7860` 并读取 `PORT` 环境变量）：
 
 ```bash
 docker build -t reddit-review .
 docker run --rm -p 7860:7860 reddit-review
 ```
 
-可直接推送至 Hugging Face Spaces（Docker SDK）或 Render Web Service 获得公开在线访问链接。
+如需独立运行 FastAPI + DuckDB 后端，可部署至 Render Web Service 或任意 Docker 环境。
 
 ### 独立复算与真实浏览器回归验证
 
@@ -81,10 +98,10 @@ python3 -B 03_可视分析系统/验证脚本/verify_analysis.py
 |---|---|
 | [01_老师原始资料/](01_老师原始资料) | 课程题库、评分标准、提交要求及项目报告模板 |
 | [02_数据与处理/](02_数据与处理) | 完整数据处理/改进 `k=10` 主题建模/情感与主题审计脚本、匿名化分析表与[数据说明](02_数据与处理/数据说明.md) |
-| [03_可视分析系统/](03_可视分析系统) | FastAPI + DuckDB 后端、前端源码、跨平台启动入口、自动化回归脚本与[运行说明](03_可视分析系统/运行说明.md) |
+| [03_可视分析系统/](03_可视分析系统) | FastAPI + DuckDB 后端、前端源码、浏览器端等价引擎（`static-engine.js`）、静态打包脚本（`build_static.py`）、自动化回归脚本与[运行说明](03_可视分析系统/运行说明.md) |
 | [04_分析结果与验证/](04_分析结果与验证) | 可复现的[分析路径与核心发现](04_分析结果与验证/分析路径.md)、11 张实测截图与 JSON 验证记录 |
 | [05_设计与实施说明/](05_设计与实施说明) | 视觉规范、选题与视图映射、阶段记录（[项目设计与阶段安排](05_设计与实施说明/项目设计与阶段安排.md)） |
-| [Dockerfile](Dockerfile) / [.dockerignore](.dockerignore) | 容器化在线部署配置（适配 Hugging Face Spaces / Render） |
+| [Dockerfile](Dockerfile) / [.dockerignore](.dockerignore) / [render.yaml](render.yaml) | 容器化在线部署配置（适配 Render 或自托管 Docker） |
 | [requirements.txt](requirements.txt) | 跨平台兼容的 Python 依赖清单 |
 
 ---

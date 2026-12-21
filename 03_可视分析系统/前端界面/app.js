@@ -79,7 +79,9 @@ function saveURL() {
       else q.set(key, String(value));
     }
   }
-  history.replaceState(null, "", location.pathname + (q.size ? "?" + q : ""));
+  try {
+    history.replaceState(null, "", location.pathname + (q.size ? "?" + q : ""));
+  } catch {}
 }
 
 function commit(change, options = {}) {
@@ -111,6 +113,11 @@ function commit(change, options = {}) {
   }
 }
 
+async function apiGet(path, options) {
+  if (window.STATIC_API) return window.STATIC_API.get(path, options);
+  return fetch(path, options);
+}
+
 async function refresh(recover = true) {
   const token = ++serial;
   request?.abort();
@@ -121,7 +128,7 @@ async function refresh(recover = true) {
   byId("status").textContent = "正在更新数据…";
   const q = new URLSearchParams(Object.entries(state).filter(([k]) => !["same", "panel", "sym", "mode"].includes(k)));
   try {
-    const response = await fetch("/api/view?" + q, { signal: request.signal });
+    const response = await apiGet("/api/view?" + q, { signal: request.signal });
     if (!response.ok) {
       if (response.status === 400 && recover && (state.inspect || state.exclude || state.author || state.target || state.user)) {
         Object.assign(state, { inspect: "", exclude: "", author: "", target: "", user: "" });
@@ -1946,7 +1953,7 @@ window.addEventListener("resize", drawTimeline);
 
 document.fonts.ready.then(async () => {
   try {
-    const response = await fetch("/api/meta");
+    const response = await apiGet("/api/meta");
     if (!response.ok) throw Error(response.status);
     meta = await response.json();
     state = readState();
