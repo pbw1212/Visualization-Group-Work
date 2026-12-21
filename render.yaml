@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: the-reddit-review
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/meta
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
