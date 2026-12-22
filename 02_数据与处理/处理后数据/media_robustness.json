@@ -1,0 +1,374 @@
+{
+  "events": {
+    "election": {
+      "stats": {
+        "liberal_shares": 71,
+        "conservative_shares": 2498,
+        "liberal_domains": 43,
+        "conservative_domains": 439,
+        "shared_domains": 29,
+        "liberal_shared_posts": 52,
+        "conservative_shared_posts": 362,
+        "observed_jaccard": 0.06402,
+        "jaccard_upper_bound": 0.09795,
+        "repeats": 3000,
+        "equal_count_jaccard_pct": {
+          "p2_5": 0.03614,
+          "p50": 0.07792,
+          "p97_5": 0.12987
+        },
+        "within_day_shuffle_jaccard_pct": {
+          "p2_5": 0.06843,
+          "p50": 0.08168,
+          "p97_5": 0.09713
+        },
+        "exact_shared_urls": 8,
+        "paired_comment_urls": 0
+      },
+      "shared_urls": [
+        {
+          "url_key": "//finflam.com/archives/12385",
+          "domain": "finflam",
+          "topic": 8,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 0,
+          "title": "The Issues of the Day are Ours If you watched any of last week’s Republican National Convention, one thing stuck out, an…",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//finflam.com/archives/13631",
+          "domain": "finflam",
+          "topic": 1,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 0,
+          "title": "The Issues of the Day are Ours The former “Baywatch” star and friend of Julian Assange, Pamela Anderson, took to “Mornin…",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//inthesetimes.com/article/donald-trump-ivanka-jared-kushner-stephen-miller-movement-protest",
+          "domain": "inthesetimes",
+          "topic": 1,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 0,
+          "title": "One day soon, the most visible phase of this nightmare will end. The current occupants of the White House will leave, an…",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//medium.com/@rocketlaunchr.cloud/trump-is-the-greatest-inspirer-in-chief-of-our-time-bfb19d508356",
+          "domain": "medium",
+          "topic": 1,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 0,
+          "title": "34% within the first two years. We hold these truths to be self-evident. Whether you agree with his policies or morals, …",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.nbcnews.com/think/opinion/joe-biden-must-clear-air-hunter-biden-his-china-business-ncna1245836",
+          "domain": "nbcnews",
+          "topic": 5,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 0,
+          "title": "Americans now deserve more than indignant dismissals from Joe Biden's campaign about the Biden family's business affairs…",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.npr.org/2020/11/10/933112418/the-trump-campaign-has-had-almost-no-legal-success-this-month-heres-what-they-ve",
+          "domain": "npr",
+          "topic": 4,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 0,
+          "title": "Miles Parks Attorney for the president Rudy Giuliani speaks to the media at a press conference held in the back parking …",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//slate.com/news-and-politics/2020/10/texas-drive-through-voting-throw-out-ballots.html",
+          "domain": "slate",
+          "topic": 4,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 0,
+          "title": "'s Who Counts? series is made possible by the support of Plus members and readers like you. Update, Nov. 2, 2020, at 3:4…",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.thedailybeast.com/biden-camp-cancels-austin-texas-event-after-pro-trump-ambush-on-campaign-bus",
+          "domain": "thedailybeast",
+          "topic": 8,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 0,
+          "title": "SEARCH Dozens of pickup trucks, many with Trump flags, surrounded a Biden campaign bus as it traveled from San Antonio t…",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        }
+      ]
+    },
+    "capitol": {
+      "stats": {
+        "liberal_shares": 158,
+        "conservative_shares": 2806,
+        "liberal_domains": 71,
+        "conservative_domains": 487,
+        "shared_domains": 46,
+        "liberal_shared_posts": 125,
+        "conservative_shared_posts": 894,
+        "observed_jaccard": 0.08984,
+        "jaccard_upper_bound": 0.14579,
+        "repeats": 3000,
+        "equal_count_jaccard_pct": {
+          "p2_5": 0.1203,
+          "p50": 0.15748,
+          "p97_5": 0.2
+        },
+        "within_day_shuffle_jaccard_pct": {
+          "p2_5": 0.11133,
+          "p50": 0.12695,
+          "p97_5": 0.14258
+        },
+        "exact_shared_urls": 14,
+        "paired_comment_urls": 2
+      },
+      "shared_urls": [
+        {
+          "url_key": "//www.nj.com/coronavirus/2020/12/second-stimulus-check-update-heres-mcconnells-price-for-approving-your-2000-payment.html",
+          "domain": "nj",
+          "topic": 2,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 1,
+          "c_comments": 20,
+          "title": "Second stimulus check update: Here’s McConnell’s poison-pill price for approving your $2,000 payment",
+          "has_paired_comments": true,
+          "sample_comments": {
+            "Liberal": [
+              {
+                "date": "2021-01-01",
+                "text": "It’s a fake. He knows no Dems would vote for it so it strictly to support his corporate owners and to redirect the blame to a Trump.",
+                "sentiment_class": "negative"
+              }
+            ],
+            "Conservative": [
+              {
+                "date": "2020-12-30",
+                "text": "That is exactly why he does not give a fuckiing shit about others.......",
+                "sentiment_class": "negative"
+              },
+              {
+                "date": "2020-12-30",
+                "text": "Several GOP senators stood in the way of larger checks during the initial negotiations. GOP members in the house didn't get on board untill Trump supported it on Twitter.",
+                "sentiment_class": "positive"
+              },
+              {
+                "date": "2020-12-30",
+                "text": "Also, I just saw your flair and I wanted to say I'm a BIG proponent of a flat tax. This system by politicians and lawyers *for* politicians and lawyers is complete bullshit.",
+                "sentiment_class": "negative"
+              }
+            ]
+          }
+        },
+        {
+          "url_key": "//www.axios.com/reddit-bans-rdonaldtrump-subreddit-ff1da2de-37ab-49cf-afbd-2012f806959e.html",
+          "domain": "axios",
+          "topic": 10,
+          "l_shares": 1,
+          "c_shares": 2,
+          "l_comments": 12,
+          "c_comments": 1,
+          "title": "Reddit bans subreddit group \"r/DonaldTrump\"",
+          "has_paired_comments": true,
+          "sample_comments": {
+            "Liberal": [
+              {
+                "date": "2021-01-08",
+                "text": "For real. I blame [user] in a particular. Just an all around bad person, deserving of no blessings, no love and no respect.",
+                "sentiment_class": "negative"
+              },
+              {
+                "date": "2021-01-08",
+                "text": "After 4 years social media corporations tripping over each other to show just how ethical they are.",
+                "sentiment_class": "positive"
+              },
+              {
+                "date": "2021-01-08",
+                "text": "It’s hilarious reading the conservative subreddits acting like victims.",
+                "sentiment_class": "positive"
+              }
+            ],
+            "Conservative": [
+              {
+                "date": "2021-01-08",
+                "text": "I'm curious about the opinion of this subreddit with this action by Reddit.",
+                "sentiment_class": "positive"
+              }
+            ]
+          }
+        },
+        {
+          "url_key": "//www.theguardian.com/world/2021/jan/12/uighur-xinjiang-re-education-camp-china-gulbahar-haitiwaji",
+          "domain": "theguardian",
+          "topic": 1,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 40,
+          "c_comments": 0,
+          "title": "How I survived a Chinese 're-education' camp for Uighurs",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//thehill.com/homenews/administration/532988-democratic-lawmakers-call-for-pence-to-invoke-25th-amendment-remove",
+          "domain": "thehill",
+          "topic": 2,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 34,
+          "c_comments": 0,
+          "title": "January 06, 2021 - 05:01 PM EST Democratic lawmakers call for Pence to invoke 25th Amendment, remove Trump from office",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.politico.com/news/2021/01/06/republicans-turn-on-trump-georgia-loss-455305",
+          "domain": "politico",
+          "topic": 2,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 30,
+          "c_comments": 0,
+          "title": "Republicans turn on Trump after Georgia loss",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.yahoo.com/news/democrats-propose-ban-she-gender-021515663.html",
+          "domain": "yahoo",
+          "topic": 2,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 21,
+          "c_comments": 0,
+          "title": "Democrats propose ban on 'he' and 'she' and all gender-specific words in new rules for Congress",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//apnews.com/article/joe-biden-politics-lisa-monaco-merrick-garland-courts-e7972db4cd96352d028af3167b253481",
+          "domain": "apnews",
+          "topic": 7,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 2,
+          "c_comments": 0,
+          "title": "Biden to name judge Merrick Garland as attorney general",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.cnbc.com/2021/01/13/house-to-impeach-trump-for-inciting-capitol-riot.html",
+          "domain": "cnbc",
+          "topic": 2,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 1,
+          "c_comments": 0,
+          "title": "Majority of House votes to impeach Trump for inciting deadly Capitol riot",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.economist.com/by-invitation/2021/01/05/arnold-schwarzenegger-on-why-republicans-must-stop-trump",
+          "domain": "economist",
+          "topic": 1,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 1,
+          "c_comments": 0,
+          "title": "Arnold Schwarzenegger on why Republicans must stop Trump",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.theguardian.com/us-news/live/2021/jan/13/donald-trump-impeachment-nancy-pelosi-joe-biden-mike-pence-congress-covid-coronavirus-live-updates",
+          "domain": "theguardian",
+          "topic": 2,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 1,
+          "c_comments": 0,
+          "title": "Donald Trump becomes the first US president to be impeached for a second time - live",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.bbc.co.uk/news/election-us-2020-55524838",
+          "domain": "bbc",
+          "topic": 2,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 0,
+          "title": "US President Donald Trump has been recorded telling Georgia's top election official to \"find\" enough votes to overturn t…",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.chicagotribune.com/columns/rex-huppke/ct-trump-capitol-mob-fbi-arrests-cumulus-election-biden-huppke-20210112-zmxfbai4djcxncuhbcpgjdoixi-story.html",
+          "domain": "chicagotribune",
+          "topic": 10,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 0,
+          "title": "Hello, I am a patriotic supporter of President Donald Trump who broke into the U.S. Capitol and attacked police officers…",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.khou.com/mobile/article/news/politics/sheila-jackson-lee-introduces-articles-of-impeachment-against-president-donald-trump/285-a23b7a1a-b7c4-4080-96b9-81208c6f3882",
+          "domain": "khou",
+          "topic": 2,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 0,
+          "title": "HOUSTON — Congresswoman Sheila Jackson Lee introduced articles of impeachment against President Donald Trump on Thursday…",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.politico.com/news/2020/12/31/lindsey-graham-mcconnell-separate-vote-2-000-checks-453015",
+          "domain": "politico",
+          "topic": 2,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 0,
+          "title": "Congress The majority leader’s comments drew a strong rebuke from Bernie Sanders. Senate Majority Leader Mitch McConnell…",
+          "has_paired_comments": false,
+          "sample_comments": {}
+        }
+      ]
+    }
+  }
+}

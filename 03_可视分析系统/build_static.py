@@ -46,8 +46,12 @@ def build_bundle(out_dir: Path, hf_readme: bool = False) -> None:
 
     sentiment_audit_path = DATA / "sentiment_audit.json"
     sentiment_audit = json.loads(sentiment_audit_path.read_text(encoding="utf-8")) if sentiment_audit_path.exists() else None
+    sentiment_cmp_path = DATA / "sentiment_model_comparison.json"
+    sentiment_comparison = json.loads(sentiment_cmp_path.read_text(encoding="utf-8")) if sentiment_cmp_path.exists() else None
     topic_audit_path = DATA / "topic_audit.json"
     topic_audit = json.loads(topic_audit_path.read_text(encoding="utf-8")) if topic_audit_path.exists() else None
+    media_rob_path = DATA / "media_robustness.json"
+    media_robustness = json.loads(media_rob_path.read_text(encoding="utf-8")) if media_rob_path.exists() else None
     topic_proj = json.loads((DATA / "topic_projection.json").read_text(encoding="utf-8"))
     topic_space_meta = {
         "method": topic_proj["method"],
@@ -56,14 +60,17 @@ def build_bundle(out_dir: Path, hf_readme: bool = False) -> None:
         "topic_similarity": topic_proj["topic_similarity"],
     }
 
+    has_roberta = "roberta_class" in comments.columns
     payload = {
         "meta": {
             "events": EVENTS,
             "topics": topics,
             "sides": list(SIDES),
             "sentiment_audit": sentiment_audit,
+            "sentiment_comparison": sentiment_comparison,
             "topic_audit": topic_audit,
             "topic_space": topic_space_meta,
+            "media_robustness": media_robustness,
         },
         "topic_projection": {
             **topic_space_meta,
@@ -84,11 +91,12 @@ def build_bundle(out_dir: Path, hf_readme: bool = False) -> None:
                 str(r.date),
                 str(r.sentiment_class),
                 str(r.text),
+                str(r.roberta_class) if has_roberta else str(r.sentiment_class),
             ]
             for r in comments.itertuples()
         ],
         "shares": [
-            [str(r.event), int(r.offset), str(r.community), int(r.topic), str(r.domain or "")]
+            [str(r.event), int(r.offset), str(r.community), int(r.topic), str(r.domain or ""), str(r.url_key or "")]
             for r in shares.itertuples()
         ],
         "threads": [

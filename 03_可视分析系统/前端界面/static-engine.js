@@ -15,6 +15,10 @@
     "Liberal>Liberal", "Conservative>Conservative",
   ]);
   const THRESHOLDS = new Set([0.7, 0.8, 0.9]);
+  const WMODES = new Set(["comment", "author", "thread"]);
+  const PWINS = new Set([3, 5, 7]);
+  const MIN_HISTORIES = new Set([3, 5, 6, 10, 20]);
+  const SENT_MODELS = new Set(["vader", "roberta"]);
   const OFFSETS = Array.from({ length: 15 }, (_, i) => i - 7);
   const PRE_OFFSETS = [-7, -6, -5, -4, -3, -2, -1];
   const POST_OFFSETS = [1, 2, 3, 4, 5, 6, 7];
@@ -158,24 +162,24 @@
     return compiledPattern.test(row.text);
   }
 
-  function classifiedGroup(liberal, conservative, threshold, prior) {
+  function classifiedGroup(liberal, conservative, threshold, prior, minHistory = 5) {
     if (prior === "unfetched" || prior === "unsampled") return prior;
     const total = liberal + conservative;
-    if (total < 5) return "insufficient";
+    if (total < minHistory) return "insufficient";
     if (liberal / total >= threshold) return "Liberal";
     if (conservative / total >= threshold) return "Conservative";
     return "mixed";
   }
 
-  function classifyEdges(edges, threshold) {
+  function classifyEdges(edges, threshold, minHistory = 5) {
     const out = new Array(edges.length);
     for (let i = 0; i < edges.length; i++) {
       const e = edges[i];
       let sg = e.source_group;
       let tg = e.target_group;
-      if (threshold !== 0.8) {
-        sg = classifiedGroup(e.source_l, e.source_c, threshold, sg);
-        tg = classifiedGroup(e.target_l, e.target_c, threshold, tg);
+      if (threshold !== 0.8 || minHistory !== 5) {
+        sg = classifiedGroup(e.source_l, e.source_c, threshold, sg, minHistory);
+        tg = classifiedGroup(e.target_l, e.target_c, threshold, tg, minHistory);
       }
       const eligible = e.selected && SIDE_SET.has(sg) && SIDE_SET.has(tg);
       const cross = eligible && sg !== tg;
@@ -238,6 +242,7 @@
     const target = opts.target || "";
     const user = opts.user || "";
     const domain = opts.domain || "";
+    const sentCol = opts.sent_col || "sentiment_class";
     let permitted = null;
     if (location || direction || author || target || user) {
       const chosen = selectEdges(edges, location, direction, author, target, user);
@@ -250,7 +255,7 @@
       const r = records[i];
       if (permitted && !permitted.has(r.comment)) continue;
       if (domain && r.domain !== domain) continue;
-      if (sentiment && r.sentiment_class !== sentiment) continue;
+      if (sentiment && r[sentCol] !== sentiment) continue;
       if (token && !matchesToken(r, token, pat)) continue;
       out.push(r);
     }
@@ -311,42 +316,121 @@
     return values;
   }
 
-  function rankTerms(records, before, fieldName, minTotal, minAuthors, pinMatch) {
+  function balancedRate(group, hitFlags, wmode) {
+    const n = group.length;
+    if (!n) return null;
+    if (wmode === "comment") {
+      let hits = 0;
+      for (let i = 0; i < n; i++) if (hitFlags[i]) hits += 1;
+      return 1000 * hits / n;
+    }
+    const key = wmode === "author" ? "author" : "thread";
+    const tmp = new Map();
+    for (let i = 0; i < n; i++) {
+      const k = group[i][key];
+      let pair = tmp.get(k);
+      if (!pair) {
+        pair = [0, 0];
+        tmp.set(k, pair);
+      }
+      if (hitFlags[i]) pair[0] += 1;
+      pair[1] += 1;
+    }
+    if (!tmp.size) return null;
+    let sum = 0;
+    for (const pair of tmp.values()) sum += pair[0] / pair[1];
+    return 1000 * sum / tmp.size;
+  }
+
+  function rankTerms(records, before, fieldName, minTotal, minAuthors, pinMatch, wmode = "comment") {
     const counters = { Liberal: new Map(), Conservative: new Map() };
     const oldCounters = { Liberal: new Map(), Conservative: new Map() };
     const sizes = { Liberal: 0, Conservative: 0 };
     const oldSizes = { Liberal: 0, Conservative: 0 };
+    const authorTotals = { Liberal: new Map(), Conservative: new Map() };
+    const oldAuthorTotals = { Liberal: new Map(), Conservative: new Map() };
+    const threadTotals = { Liberal: new Map(), Conservative: new Map() };
+    const oldThreadTotals = { Liberal: new Map(), Conservative: new Map() };
+    const authorHits = { Liberal: new Map(), Conservative: new Map() };
+    const oldAuthorHits = { Liberal: new Map(), Conservative: new Map() };
+    const threadHits = { Liberal: new Map(), Conservative: new Map() };
+    const oldThreadHits = { Liberal: new Map(), Conservative: new Map() };
     const authors = new Map();
 
-    for (let i = 0; i < records.length; i++) {
-      const r = records[i];
-      if (!SIDE_SET.has(r.community)) continue;
-      sizes[r.community] += 1;
-      const counter = counters[r.community];
-      for (const term of r[fieldName]) {
-        counter.set(term, (counter.get(term) || 0) + 1);
-        let au = authors.get(term);
-        if (!au) { au = new Set(); authors.set(term, au); }
-        au.add(r.author);
-      }
-    }
-    for (let i = 0; i < before.length; i++) {
-      const r = before[i];
-      if (!SIDE_SET.has(r.community)) continue;
-      oldSizes[r.community] += 1;
-      const counter = oldCounters[r.community];
-      for (const term of r[fieldName]) {
-        counter.set(term, (counter.get(term) || 0) + 1);
+    function ingest(cohort, dst, sz, at, tt, ah, th, trackAuthors) {
+      for (let i = 0; i < cohort.length; i++) {
+        const r = cohort[i];
+        if (!SIDE_SET.has(r.community)) continue;
+        const side = r.community;
+        sz[side] += 1;
+        const ac = at[side];
+        const tc = tt[side];
+        ac.set(r.author, (ac.get(r.author) || 0) + 1);
+        tc.set(r.thread, (tc.get(r.thread) || 0) + 1);
+        const counter = dst[side];
+        const amap = ah[side];
+        const tmap = th[side];
+        for (const term of r[fieldName]) {
+          counter.set(term, (counter.get(term) || 0) + 1);
+          if (trackAuthors) {
+            let au = authors.get(term);
+            if (!au) { au = new Set(); authors.set(term, au); }
+            au.add(r.author);
+          }
+          if (wmode === "author") {
+            let m = amap.get(term);
+            if (!m) { m = new Map(); amap.set(term, m); }
+            m.set(r.author, (m.get(r.author) || 0) + 1);
+          } else if (wmode === "thread") {
+            let m = tmap.get(term);
+            if (!m) { m = new Map(); tmap.set(term, m); }
+            m.set(r.thread, (m.get(r.thread) || 0) + 1);
+          }
+        }
       }
     }
 
-    function item(word, overrideCounts = null, overrideOld = null) {
+    ingest(records, counters, sizes, authorTotals, threadTotals, authorHits, threadHits, true);
+    ingest(before, oldCounters, oldSizes, oldAuthorTotals, oldThreadTotals, oldAuthorHits, oldThreadHits, false);
+
+    function calcBalanced(sideKey, word, isBefore) {
+      if (wmode === "author") {
+        const ac = (isBefore ? oldAuthorTotals : authorTotals)[sideKey];
+        if (!ac.size) return null;
+        const hits = (isBefore ? oldAuthorHits : authorHits)[sideKey].get(word);
+        if (!hits || !hits.size) return 0.0;
+        let sum = 0;
+        for (const [u, h] of hits.entries()) sum += h / ac.get(u);
+        return 1000 * sum / ac.size;
+      }
+      if (wmode === "thread") {
+        const tc = (isBefore ? oldThreadTotals : threadTotals)[sideKey];
+        if (!tc.size) return null;
+        const hits = (isBefore ? oldThreadHits : threadHits)[sideKey].get(word);
+        if (!hits || !hits.size) return 0.0;
+        let sum = 0;
+        for (const [t, h] of hits.entries()) sum += h / tc.get(t);
+        return 1000 * sum / tc.size;
+      }
+      return null;
+    }
+
+    function item(word, overrideCounts = null, overrideOld = null, overrideRates = null, overrideOldRates = null) {
       const n = overrideCounts || [counters.Liberal.get(word) || 0, counters.Conservative.get(word) || 0];
       const oldN = overrideOld || [oldCounters.Liberal.get(word) || 0, oldCounters.Conservative.get(word) || 0];
       const ns = [sizes.Liberal, sizes.Conservative];
       const oldNs = [oldSizes.Liberal, oldSizes.Conservative];
-      const rate = n.map((x, idx) => (ns[idx] ? (1000 * x / ns[idx]) : null));
-      const oldRate = oldN.map((x, idx) => (oldNs[idx] ? (1000 * x / oldNs[idx]) : null));
+      const cRate = n.map((x, idx) => (ns[idx] ? (1000 * x / ns[idx]) : null));
+      const oldCRate = oldN.map((x, idx) => (oldNs[idx] ? (1000 * x / oldNs[idx]) : null));
+      let rate;
+      let oldRate;
+      if (wmode === "comment") {
+        rate = cRate;
+        oldRate = oldCRate;
+      } else {
+        rate = overrideRates || SIDES.map(c => calcBalanced(c, word, false));
+        oldRate = overrideOldRates || SIDES.map(c => calcBalanced(c, word, true));
+      }
       const [a, b] = n;
       const [n1, n2] = ns;
       const auSet = authors.get(word);
@@ -360,6 +444,7 @@
         word,
         counts: n,
         rates: rate,
+        comment_rates: cRate,
         before_counts: oldN,
         before_rates: oldRate,
         qualified: valid,
@@ -388,17 +473,34 @@
         const pat = phrasePattern(pinMatch);
         const curC = [0, 0];
         const oldC = [0, 0];
-        for (let i = 0; i < records.length; i++) {
-          const r = records[i];
-          const idx = r.community === "Liberal" ? 0 : (r.community === "Conservative" ? 1 : -1);
-          if (idx >= 0 && matchesToken(r, pinMatch, pat)) curC[idx] += 1;
+        const curR = [];
+        const oldR = [];
+        for (let si = 0; si < SIDES.length; si++) {
+          const s = SIDES[si];
+          const gc = [];
+          const mc = [];
+          for (let i = 0; i < records.length; i++) {
+            const r = records[i];
+            if (r.community !== s) continue;
+            const hit = matchesToken(r, pinMatch, pat);
+            gc.push(r);
+            mc.push(hit);
+            if (hit) curC[si] += 1;
+          }
+          const go = [];
+          const mo = [];
+          for (let i = 0; i < before.length; i++) {
+            const r = before[i];
+            if (r.community !== s) continue;
+            const hit = matchesToken(r, pinMatch, pat);
+            go.push(r);
+            mo.push(hit);
+            if (hit) oldC[si] += 1;
+          }
+          curR.push(balancedRate(gc, mc, wmode));
+          oldR.push(balancedRate(go, mo, wmode));
         }
-        for (let i = 0; i < before.length; i++) {
-          const r = before[i];
-          const idx = r.community === "Liberal" ? 0 : (r.community === "Conservative" ? 1 : -1);
-          if (idx >= 0 && matchesToken(r, pinMatch, pat)) oldC[idx] += 1;
-        }
-        selected = item(pinMatch, curC, oldC);
+        selected = item(pinMatch, curC, oldC, curR, oldR);
       }
       display = [selected];
       for (let i = 0; i < qualified.length && display.length < 10; i++) {
@@ -410,10 +512,10 @@
     return { display, selected, sizes, oldSizes, eligible: qualified.length };
   }
 
-  function wordMetrics(records, before, pin) {
+  function wordMetrics(records, before, pin, wmode = "comment") {
     const isPhrase = Boolean(pin && pin.includes(" "));
-    const w = rankTerms(records, before, "token_set", 20, 5, isPhrase ? "" : pin);
-    const p = rankTerms(records, before, "bigram_set", 6, 4, isPhrase ? pin : "");
+    const w = rankTerms(records, before, "token_set", 20, 5, isPhrase ? "" : pin, wmode);
+    const p = rankTerms(records, before, "bigram_set", 6, 4, isPhrase ? pin : "", wmode);
     return {
       rows: w.display,
       phrases: p.display,
@@ -422,10 +524,324 @@
       before_sizes: w.oldSizes,
       eligible_words: w.eligible,
       eligible_phrases: p.eligible,
+      wmode,
     };
   }
 
-  function sentimentMetrics(records, before) {
+  function lotoAnalysis(baseSide, curSide, side, wordA, wordB, threadIndex, titleTranslations, excludedSet) {
+    if (!wordA || !wordB || !baseSide.length) return null;
+    const patA = phrasePattern(wordA);
+    const patB = phrasePattern(wordB);
+    const ma = new Array(baseSide.length);
+    const mb = new Array(baseSide.length);
+    const checkBi = wordA === "term";
+    let sumA = 0;
+    let sumB = 0;
+    const byThread = new Map();
+
+    for (let i = 0; i < baseSide.length; i++) {
+      const r = baseSide[i];
+      const ha = matchesToken(r, wordA, patA);
+      const hb = matchesToken(r, wordB, patB);
+      ma[i] = ha;
+      mb[i] = hb;
+      if (ha) sumA += 1;
+      if (hb) sumB += 1;
+      let st = byThread.get(r.thread);
+      if (!st) {
+        st = [0, 0, 0, 0, new Set()];
+        byThread.set(r.thread, st);
+      }
+      st[0] += 1;
+      if (ha) {
+        st[1] += 1;
+        st[4].add(r.author);
+      }
+      if (hb) st[2] += 1;
+      if (checkBi && r.bigram_set.has("term limits")) st[3] += 1;
+    }
+
+    const baseN = baseSide.length;
+    const baseRates = [1000 * sumA / baseN, 1000 * sumB / baseN];
+
+    const cmA = new Array(curSide.length);
+    const cmB = new Array(curSide.length);
+    let curA = 0;
+    let curB = 0;
+    for (let i = 0; i < curSide.length; i++) {
+      const r = curSide[i];
+      const ha = matchesToken(r, wordA, patA);
+      const hb = matchesToken(r, wordB, patB);
+      cmA[i] = ha;
+      cmB[i] = hb;
+      if (ha) curA += 1;
+      if (hb) curB += 1;
+    }
+    const afterN = curSide.length;
+    const afterRates = [
+      afterN ? 1000 * curA / afterN : null,
+      afterN ? 1000 * curB / afterN : null,
+    ];
+
+    const weightedModes = {};
+    const afterWeightedModes = {};
+    for (const mode of ["comment", "author", "thread"]) {
+      weightedModes[mode] = [balancedRate(baseSide, ma, mode), balancedRate(baseSide, mb, mode)];
+      afterWeightedModes[mode] = [balancedRate(curSide, cmA, mode), balancedRate(curSide, cmB, mode)];
+    }
+
+    const threadRows = [];
+    let flipCount = 0;
+    for (const [tid, st] of byThread.entries()) {
+      const [tn, ha, hb, hBi, authA] = st;
+      const remN = baseN - tn;
+      const ra = remN ? 1000 * (sumA - ha) / remN : null;
+      const rb = remN ? 1000 * (sumB - hb) / remN : null;
+      let flipped = false;
+      if (remN) {
+        if (sumA > sumB) flipped = rb > ra;
+        else if (sumB > sumA) flipped = ra > rb;
+      }
+      if (flipped) flipCount += 1;
+      const info = threadIndex.get(tid);
+      const title = String(info.title);
+      threadRows.push({
+        id: tid,
+        title,
+        translation: titleTranslations[title] || "",
+        n: tn,
+        hits_a: ha,
+        hits_b: hb,
+        hits_bigram: hBi,
+        authors_a: authA.size,
+        rate_a_after: ra,
+        rate_b_after: rb,
+        flipped,
+        impact: ra !== null ? Math.abs(ra - baseRates[0]) : 0.0,
+        excluded: excludedSet.has(tid),
+      });
+    }
+    threadRows.sort((a, b) => (b.n - a.n) || cmpStr(a.id, b.id));
+    return {
+      side,
+      word_a: wordA,
+      word_b: wordB,
+      bigram_label: wordA === "term" ? "term limits" : "",
+      base_n: baseN,
+      base_hits: [sumA, sumB],
+      base_rates: baseRates,
+      after_n: afterN,
+      after_hits: [curA, curB],
+      after_rates: afterRates,
+      weighted_modes: weightedModes,
+      after_weighted_modes: afterWeightedModes,
+      flip_count: flipCount,
+      total_threads: threadRows.length,
+      threads: threadRows,
+    };
+  }
+
+  function overviewPeaks(origList, curList, side) {
+    function top2(list, metric) {
+      const counts = OFFSETS.map(d => ({ d, val: 0, authors: new Set() }));
+      for (let i = 0; i < list.length; i++) {
+        const r = list[i];
+        if (r.community !== side) continue;
+        const slot = counts[r.offset + 7];
+        if (metric === "authors") slot.authors.add(r.author);
+        else slot.val += 1;
+      }
+      const arr = counts.map(c => ({ d: c.d, val: metric === "authors" ? c.authors.size : c.val }));
+      arr.sort((a, b) => (b.val - a.val) || (a.d - b.d));
+      return {
+        top_day: arr[0].d,
+        top_val: arr[0].val,
+        second_day: arr[1].d,
+        second_val: arr[1].val,
+      };
+    }
+    const before = { comments: top2(origList, "comments"), authors: top2(origList, "authors") };
+    const after = { comments: top2(curList, "comments"), authors: top2(curList, "authors") };
+    return {
+      before,
+      after,
+      shifted_comments: before.comments.top_day !== after.comments.top_day,
+      shifted_authors: before.authors.top_day !== after.authors.top_day,
+    };
+  }
+
+  function computePhaseRobustness(sharesByEvent) {
+    const out = [];
+    for (const [ev, tid] of [["election", 4], ["capitol", 10]]) {
+      const sev = sharesByEvent.get(ev) || [];
+      const avail = new Set();
+      for (let i = 0; i < sev.length; i++) avail.add(sev[i].offset);
+      const entry = { event: ev, topic: tid, sides: {} };
+      for (const side of SIDES) {
+        const grp = sev.filter(s => s.community === side);
+        const wins = [];
+        let maxInfo = null;
+        for (const w of [3, 5, 7]) {
+          const use = [];
+          for (let i = 1; i <= w; i++) {
+            if (avail.has(i) && avail.has(-i)) use.push(i);
+          }
+          const preSet = new Set(use.map(i => -i));
+          const postSet = new Set(use);
+          const pre = grp.filter(s => preSet.has(s.offset));
+          const post = grp.filter(s => postSet.has(s.offset));
+          let preN = 0;
+          let postN = 0;
+          for (let i = 0; i < pre.length; i++) if (pre[i].topic === tid) preN += 1;
+          for (let i = 0; i < post.length; i++) if (post[i].topic === tid) postN += 1;
+          const preTot = pre.length;
+          const postTot = post.length;
+          const pp = (preTot && postTot) ? (100 * (postN / postTot - preN / preTot)) : null;
+          wins.push({ half_window: w, days: use.length, pre_n: preN, pre_tot: preTot, post_n: postN, post_tot: postTot, pp });
+          if (w === 7) maxInfo = { use, pre, post, preN, preTot, postN, postTot, basePp: pp };
+        }
+        const { use, pre, post, preN, preTot, postN, postTot, basePp } = maxInfo;
+        const doms = new Set();
+        const preD = new Map();
+        const postD = new Map();
+        for (let i = 0; i < pre.length; i++) {
+          const d = pre[i].domain;
+          doms.add(d);
+          let st = preD.get(d);
+          if (!st) { st = [0, 0]; preD.set(d, st); }
+          st[0] += 1;
+          if (pre[i].topic === tid) st[1] += 1;
+        }
+        for (let i = 0; i < post.length; i++) {
+          const d = post[i].domain;
+          doms.add(d);
+          let st = postD.get(d);
+          if (!st) { st = [0, 0]; postD.set(d, st); }
+          st[0] += 1;
+          if (post[i].topic === tid) st[1] += 1;
+        }
+        const srcPps = [];
+        for (const d of doms) {
+          const pd = preD.get(d) || [0, 0];
+          const qd = postD.get(d) || [0, 0];
+          const pt = preTot - pd[0];
+          const qt = postTot - qd[0];
+          if (pt > 0 && qt > 0) {
+            srcPps.push(100 * ((postN - qd[1]) / qt - (preN - pd[1]) / pt));
+          }
+        }
+        const dayPps = [];
+        for (const i of use) {
+          let pn = 0, pt = 0, qn = 0, qt = 0;
+          for (let j = 0; j < pre.length; j++) {
+            if (pre[j].offset !== -i) {
+              pt += 1;
+              if (pre[j].topic === tid) pn += 1;
+            }
+          }
+          for (let j = 0; j < post.length; j++) {
+            if (post[j].offset !== i) {
+              qt += 1;
+              if (post[j].topic === tid) qn += 1;
+            }
+          }
+          if (pt > 0 && qt > 0) dayPps.push(100 * (qn / qt - pn / pt));
+        }
+        entry.sides[side] = {
+          windows: wins,
+          source_range: srcPps.length ? [Math.min(...srcPps), Math.max(...srcPps)] : [basePp, basePp],
+          day_pair_range: dayPps.length ? [Math.min(...dayPps), Math.max(...dayPps)] : [basePp, basePp],
+        };
+      }
+      out.push(entry);
+    }
+    return out;
+  }
+
+  function crossHistorySummary(repliesByEvent, threshold, minHistory) {
+    const matrix = [];
+    for (const cutoff of [3, 5, 6, 10, 20]) {
+      const row = { cutoff };
+      for (const ev of ["election", "capitol"]) {
+        const libReplies = (repliesByEvent.get(ev) || []).filter(e => e.community === "Liberal");
+        const sub = classifyEdges(libReplies, threshold, cutoff);
+        const elig = [];
+        const cross = [];
+        const pairCnt = new Map();
+        const tSet = new Set();
+        for (let i = 0; i < sub.length; i++) {
+          const e = sub[i];
+          if (!e.eligible) continue;
+          elig.push(e);
+          if (e.cross) {
+            cross.push(e);
+            const a = e.source <= e.target ? e.source : e.target;
+            const b = e.source <= e.target ? e.target : e.source;
+            const pk = a + "\0" + b;
+            pairCnt.set(pk, (pairCnt.get(pk) || 0) + 1);
+            tSet.add(e.thread);
+          }
+        }
+        let topPair = 0;
+        for (const v of pairCnt.values()) if (v > topPair) topPair = v;
+        row[ev] = {
+          cross: cross.length,
+          eligible: elig.length,
+          pairs: pairCnt.size,
+          threads: tSet.size,
+          top_pair: topPair,
+        };
+      }
+      matrix.push(row);
+    }
+
+    const dyads = {};
+    for (const ev of ["election", "capitol"]) {
+      const libReplies = (repliesByEvent.get(ev) || []).filter(e => e.community === "Liberal");
+      const sub = classifyEdges(libReplies, threshold, minHistory);
+      let eligCount = 0;
+      let crossCount = 0;
+      const pMap = new Map();
+      const tSet = new Set();
+      for (let i = 0; i < sub.length; i++) {
+        const e = sub[i];
+        if (!e.eligible) continue;
+        eligCount += 1;
+        if (!e.cross) continue;
+        crossCount += 1;
+        tSet.add(e.thread);
+        const a = e.source <= e.target ? e.source : e.target;
+        const b = e.source <= e.target ? e.target : e.source;
+        const pk = a + "\0" + b;
+        let entry = pMap.get(pk);
+        if (!entry) { entry = { a, b, rows: [] }; pMap.set(pk, entry); }
+        entry.rows.push(e);
+      }
+      const ordered = Array.from(pMap.values()).sort((x, y) => (
+        (y.rows.length - x.rows.length) || cmpStr(x.a, y.a) || cmpStr(x.b, y.b)
+      ));
+      const pairSizes = ordered.map(o => o.rows.length);
+      let topInfo = null;
+      if (ordered.length) {
+        const { a: ua, b: ub, rows } = ordered[0];
+        const r0 = rows[0];
+        const ha = r0.source === ua ? [r0.source_l, r0.source_c] : [r0.target_l, r0.target_c];
+        const hb = r0.source === ub ? [r0.source_l, r0.source_c] : [r0.target_l, r0.target_c];
+        topInfo = { users: [ua, ub], n: rows.length, topic: r0.topic, history: [ha, hb] };
+      }
+      dyads[ev] = {
+        cross: crossCount,
+        eligible: eligCount,
+        people_pairs: ordered.length,
+        threads: tSet.size,
+        pair_sizes: pairSizes,
+        top_pair: topInfo,
+      };
+    }
+    return { matrix, dyads };
+  }
+
+  function sentimentMetrics(records, before, sentCol = "sentiment_class") {
     const result = {};
     for (let si = 0; si < SIDES.length; si++) {
       const side = SIDES[si];
@@ -437,14 +853,14 @@
         const r = records[i];
         if (r.community !== side) continue;
         n += 1;
-        const idx = SENTIMENTS.indexOf(r.sentiment_class);
+        const idx = SENTIMENTS.indexOf(r[sentCol]);
         if (idx >= 0) counts[idx] += 1;
       }
       for (let i = 0; i < before.length; i++) {
         const r = before[i];
         if (r.community !== side) continue;
         bn += 1;
-        const idx = SENTIMENTS.indexOf(r.sentiment_class);
+        const idx = SENTIMENTS.indexOf(r[sentCol]);
         if (idx >= 0) beforeCounts[idx] += 1;
       }
       result[side] = { n, before_n: bn, counts, before_counts: beforeCounts };
@@ -452,7 +868,7 @@
     return result;
   }
 
-  function sentimentDailyMetrics(records) {
+  function sentimentDailyMetrics(records, sentCol = "sentiment_class") {
     const result = {};
     for (let si = 0; si < SIDES.length; si++) {
       const side = SIDES[si];
@@ -462,9 +878,9 @@
         if (r.community !== side) continue;
         const b = buckets[r.offset + 7];
         b.n += 1;
-        if (r.sentiment_class === "negative") b.neg += 1;
-        else if (r.sentiment_class === "neutral") b.neu += 1;
-        else if (r.sentiment_class === "positive") b.pos += 1;
+        if (r[sentCol] === "negative") b.neg += 1;
+        else if (r[sentCol] === "neutral") b.neu += 1;
+        else if (r[sentCol] === "positive") b.pos += 1;
       }
       result[side] = buckets;
     }
@@ -513,6 +929,16 @@
       .sort((a, b) => (((libS.get(b) || 0) + (conS.get(b) || 0)) - ((libS.get(a) || 0) + (conS.get(a) || 0))) || cmpStr(a, b))
       .slice(0, 60)
       .map(domain => ({ domain, Liberal: libS.get(domain) || 0, Conservative: conS.get(domain) || 0, shared: overlap.has(domain) }));
+    const libUrl = new Set();
+    const conUrl = new Set();
+    for (let i = 0; i < sharesPeriod.length; i++) {
+      const s = sharesPeriod[i];
+      if (!s.domain || !s.url_key) continue;
+      if (s.community === "Liberal") libUrl.add(s.url_key);
+      else if (s.community === "Conservative") conUrl.add(s.url_key);
+    }
+    let exactSharedUrls = 0;
+    for (const u of libUrl) if (conUrl.has(u)) exactSharedUrls += 1;
     return {
       Liberal: topLib,
       Conservative: topCon,
@@ -523,12 +949,18 @@
         liberal_domains: libS.size,
         conservative_domains: conS.size,
         overlap_domains: overlap.size,
+        liberal_shared_posts: Array.from(overlap).reduce((n, d) => n + libS.get(d), 0),
+        conservative_shared_posts: Array.from(overlap).reduce((n, d) => n + conS.get(d), 0),
         jaccard: union.size ? (overlap.size / union.size) : 0.0,
+        jaccard_upper_bound: (libS.size && conS.size)
+          ? Math.min(libS.size, conS.size) / Math.max(libS.size, conS.size)
+          : 0.0,
+        exact_shared_urls: exactSharedUrls,
       },
     };
   }
 
-  function buildStanceUsers(scopedAll, cross, threshold) {
+  function buildStanceUsers(scopedAll, cross, threshold, minHistory = 5) {
     const crossUsers = new Set();
     for (let i = 0; i < cross.length; i++) {
       crossUsers.add(cross[i].source);
@@ -553,7 +985,7 @@
             c: cVal,
             total,
             c_share: total > 0 ? (cVal / total) : null,
-            group: classifiedGroup(lVal, cVal, threshold, ""),
+            group: classifiedGroup(lVal, cVal, threshold, "", minHistory),
             in_cross: crossUsers.has(uid),
             replies: 0,
           };
@@ -569,7 +1001,7 @@
     return String(text).replace(/\s+/g, " ").trim();
   }
 
-  function sampleExamples(records, side, topicTerms) {
+  function sampleExamples(records, side, topicTerms, sentCol = "sentiment_class") {
     const items = [];
     for (let i = 0; i < records.length; i++) {
       const r = records[i];
@@ -612,14 +1044,14 @@
         topic: r.topic,
         date: r.date,
         thread: r.thread,
-        sentiment: r.sentiment_class,
+        sentiment: r[sentCol],
         highlight: "",
       });
     }
     return out;
   }
 
-  function concordanceExamples(records, side, token) {
+  function concordanceExamples(records, side, token, sentCol = "sentiment_class") {
     const pat = phrasePattern(token);
     const items = [];
     for (let i = 0; i < records.length; i++) {
@@ -654,7 +1086,7 @@
           date: r.date,
           thread: r.thread,
           topic: r.topic,
-          sentiment: r.sentiment_class,
+          sentiment: r[sentCol],
           highlight,
         },
       });
@@ -701,7 +1133,7 @@
     };
   }
 
-  function networkMetrics(edges, location, direction, author, target, commentIndex, topicRows, user = "", threshold = 0.8) {
+  function networkMetrics(edges, location, direction, author, target, commentIndex, topicRows, user = "", threshold = 0.8, minHistory = 5) {
     const eligible = [];
     const scoped = [];
     const scopedAll = [];
@@ -906,9 +1338,11 @@
       selected: chosen.length,
       unique_directions: dedupDir.size,
       unique_cross_directions: uniqueCrossDirs,
+      cross_people_pairs: new Set(cross.map(e => [e.source, e.target].sort().join("\0"))).size,
+      cross_threads: new Set(cross.map(e => e.thread)).size,
       unique_cross_pairs: crossPairs.size,
       topics: topicRows,
-      stance_users: buildStanceUsers(scopedAll, cross, threshold),
+      stance_users: buildStanceUsers(scopedAll, cross, threshold, minHistory),
       reply_terms: replyTerms,
     };
   }
@@ -998,6 +1432,7 @@
             weight: row[7],
             date: String(row[8]),
             sentiment_class: String(row[9]),
+            roberta_class: String(row[11] || row[9]),
             text,
             domain: tInfo ? tInfo.domain : "",
             token_set: extractUnigramsSet(text),
@@ -1012,7 +1447,14 @@
         const sharesByEvent = new Map();
         for (let i = 0; i < raw.shares.length; i++) {
           const row = raw.shares[i];
-          const obj = { event: row[0], offset: row[1], community: row[2], topic: row[3], domain: String(row[4] || "") };
+          const obj = {
+            event: row[0],
+            offset: row[1],
+            community: row[2],
+            topic: row[3],
+            domain: String(row[4] || ""),
+            url_key: String(row[5] || ""),
+          };
           let arr = sharesByEvent.get(obj.event);
           if (!arr) { arr = []; sharesByEvent.set(obj.event, arr); }
           arr.push(obj);
@@ -1059,6 +1501,7 @@
           threadsByEvent,
           threadProjection: raw.topic_projection ? raw.topic_projection.threads : {},
           repliesByEvent,
+          phaseRobustness: computePhaseRobustness(sharesByEvent),
         };
       });
     }
@@ -1109,6 +1552,9 @@
     const exclude = params.has("exclude") ? params.get("exclude") : "";
     let inspect = params.has("inspect") ? params.get("inspect") : "";
     const token = params.has("token") ? params.get("token") : "";
+    const compare = params.has("compare") ? params.get("compare") : "";
+    const wmode = params.has("wmode") ? params.get("wmode") : "comment";
+    const pwinP = parseIntParam(params, "pwin", 7);
     const sentiment = params.has("sentiment") ? params.get("sentiment") : "";
     const direction = params.has("direction") ? params.get("direction") : "";
     const author = params.has("author") ? params.get("author") : "";
@@ -1117,20 +1563,25 @@
     const location = params.has("location") ? params.get("location") : "";
     const domain = params.has("domain") ? params.get("domain") : "";
     const thresholdP = parseFloatParam(params, "threshold", 0.8);
+    const minHistoryP = parseIntParam(params, "min_history", 5);
+    const sm = params.has("sm") ? params.get("sm") : "vader";
     const emotionScope = params.has("emotion_scope") ? params.get("emotion_scope") : "all";
 
-    if (!loP.ok || !hiP.ok || !topicP.ok || !thresholdP.ok) {
+    if (!loP.ok || !hiP.ok || !topicP.ok || !thresholdP.ok || !pwinP.ok || !minHistoryP.ok) {
       return { status: 400, payload: { detail: "筛选条件不合法" } };
     }
     const lo = loP.value;
     const hi = hiP.value;
     const topic = topicP.value;
     const threshold = thresholdP.value;
+    const pwin = pwinP.value;
+    const minHistory = minHistoryP.value;
 
     if (
       !Object.prototype.hasOwnProperty.call(ds.events, event) ||
       !(lo >= -7 && lo <= hi && hi <= 7) ||
       !METRICS.has(metric) ||
+      !PWINS.has(pwin) ||
       !(topic === -1 || ds.topicIdSet.has(topic)) ||
       !SIDE_SET.has(side)
     ) {
@@ -1146,12 +1597,18 @@
       !(sentiment === "" || SENTIMENT_SET.has(sentiment)) ||
       !(location === "" || SIDE_SET.has(location)) ||
       !THRESHOLDS.has(threshold) ||
+      !MIN_HISTORIES.has(minHistory) ||
+      !WMODES.has(wmode) ||
+      !SENT_MODELS.has(sm) ||
       !(emotionScope === "all" || emotionScope === "word") ||
       token.length > 80 ||
-      (token && !VALID_TOKEN_PARAM_RE.test(token))
+      (token && !VALID_TOKEN_PARAM_RE.test(token)) ||
+      compare.length > 80 ||
+      (compare && !VALID_TOKEN_PARAM_RE.test(compare))
     ) {
       return { status: 400, payload: { detail: "分析条件不合法" } };
     }
+    const sentCol = sm === "roberta" ? "roberta_class" : "sentiment_class";
 
     const excludedIds = [];
     const seenExclude = new Set();
@@ -1175,7 +1632,7 @@
 
     const original = ds.commentsByEvent.get(event) || [];
     const shares = ds.sharesByEvent.get(event) || [];
-    const edges = classifyEdges(ds.repliesByEvent.get(event) || [], threshold);
+    const edges = classifyEdges(ds.repliesByEvent.get(event) || [], threshold, minHistory);
 
     const sources = new Set();
     const targets = new Set();
@@ -1198,7 +1655,7 @@
     const remaining = excludedIds.length ? original.filter(r => !seenExclude.has(r.thread)) : original;
     const originalFocus = topicFilter(original, topic);
     const currentFocus = topicFilter(remaining, topic);
-    const facet = { token, sentiment, location, direction, author, target, user, domain };
+    const facet = { token, sentiment, location, direction, author, target, user, domain, sent_col: sentCol };
 
     const originalHits = filterComments(originalFocus, edges, facet);
     const currentHits = filterComments(currentFocus, edges, facet);
@@ -1277,10 +1734,10 @@
       ? currentPeriod.filter(r => r.community !== side || r.thread === inspect)
       : currentPeriod;
 
-    const wordFacets = { sentiment, location, direction, author, target, user, domain };
+    const wordFacets = { sentiment, location, direction, author, target, user, domain, sent_col: sentCol };
     const wordCurrent = filterComments(contextPeriod, edges, wordFacets);
     const wordBefore = filterComments(beforeContextPeriod, edges, wordFacets);
-    const textAnalysis = wordMetrics(wordCurrent, wordBefore, token);
+    const textAnalysis = wordMetrics(wordCurrent, wordBefore, token, wmode);
 
     const emotionFacets = {
       token: emotionScope === "word" ? token : "",
@@ -1290,24 +1747,43 @@
       target,
       user,
       domain,
+      sent_col: sentCol,
     };
     textAnalysis.emotion = sentimentMetrics(
       filterComments(contextPeriod, edges, emotionFacets),
-      filterComments(beforeContextPeriod, edges, emotionFacets)
+      filterComments(beforeContextPeriod, edges, emotionFacets),
+      sentCol
     );
     textAnalysis.emotion_daily = sentimentDailyMetrics(
-      filterComments(currentFocus, edges, emotionFacets)
+      filterComments(currentFocus, edges, emotionFacets),
+      sentCol
     );
     const exObj = {};
     for (const c of SIDES) {
       exObj[c] = token
-        ? concordanceExamples(exampleRecords, c, token)
-        : sampleExamples(exampleRecords, c, ds.topicTerms);
+        ? concordanceExamples(exampleRecords, c, token, sentCol)
+        : sampleExamples(exampleRecords, c, ds.topicTerms, sentCol);
     }
     textAnalysis.examples = exObj;
 
-    const edgeCtxComments = new Set(filterComments(contextPeriod, edges, { token, sentiment, domain }).map(r => r.comment));
-    const edgeTopicComments = new Set(filterComments(remPeriod, edges, { token, sentiment, domain }).map(r => r.comment));
+    const wordA = token || ((event === "capitol" && topic === 2) ? "term" : (textAnalysis.rows.length ? textAnalysis.rows[0].word : ""));
+    let wordB;
+    if (compare) {
+      wordB = compare;
+    } else if (wordA === "term" && event === "capitol" && topic === 2) {
+      wordB = "election";
+    } else {
+      const other = textAnalysis.rows.find(r => r.word !== wordA);
+      wordB = other ? other.word : "";
+    }
+    textAnalysis.loto = lotoAnalysis(
+      beforeContextPeriod.filter(r => r.community === side),
+      contextPeriod.filter(r => r.community === side),
+      side, wordA, wordB, ds.threadIndex, ds.titleTranslations, seenExclude
+    );
+
+    const edgeCtxComments = new Set(filterComments(contextPeriod, edges, { token, sentiment, domain, sent_col: sentCol }).map(r => r.comment));
+    const edgeTopicComments = new Set(filterComments(remPeriod, edges, { token, sentiment, domain, sent_col: sentCol }).map(r => r.comment));
     const edgePeriod = edges.filter(e => edgeCtxComments.has(e.comment));
     const edgeTopics = edges.filter(e => edgeTopicComments.has(e.comment));
     const eligibleTopics = selectEdges(edgeTopics, location);
@@ -1321,7 +1797,10 @@
       }
       return { id: tid, name: ds.topics[String(tid)], n: er.length, cross: crossCnt, threads: tSet.size };
     });
-    const network = networkMetrics(edgePeriod, location, direction, author, target, ds.commentIndex, netTopics, user, threshold);
+    const network = networkMetrics(edgePeriod, location, direction, author, target, ds.commentIndex, netTopics, user, threshold, minHistory);
+    const mh = crossHistorySummary(ds.repliesByEvent, threshold, minHistory);
+    network.min_history_matrix = mh.matrix;
+    network.cross_event_dyads = mh.dyads;
 
     const sharesPeriod = topicFilter(shares, topic).filter(inPeriod);
     const domains = domainMetrics(sharesPeriod, contextPeriod);
@@ -1383,9 +1862,13 @@
       }));
     const topicSpace = { points: tsPoints, centroids: tsCentroids };
 
+    const preWinOffsets = [];
+    const postWinOffsets = [];
+    for (let d = -pwin; d <= -1; d++) preWinOffsets.push(d);
+    for (let d = 1; d <= pwin; d++) postWinOffsets.push(d);
     const symmetricDays = new Set();
-    for (const d of missingDays) {
-      if (d !== 0) {
+    for (let d = -pwin; d <= pwin; d++) {
+      if (d !== 0 && !shareOffsets.has(d)) {
         symmetricDays.add(d);
         symmetricDays.add(-d);
       }
@@ -1393,11 +1876,11 @@
 
     function phaseSummary(skip) {
       let negSkipped = 0;
-      for (const d of skip) if (d < 0) negSkipped += 1;
-      const result = { days: 7 - negSkipped };
+      for (const d of skip) if (d >= -pwin && d < 0) negSkipped += 1;
+      const result = { days: pwin - negSkipped };
       for (const [phaseName, rangeOffsets, pred] of [
-        ["pre", PRE_OFFSETS, d => d < 0],
-        ["post", POST_OFFSETS, d => d > 0],
+        ["pre", preWinOffsets, d => d >= -pwin && d <= -1],
+        ["post", postWinOffsets, d => d >= 1 && d <= pwin],
       ]) {
         const presentOffsets = new Set();
         for (let i = 0; i < shares.length; i++) {
@@ -1454,6 +1937,7 @@
       topicTotalsOut[c] = tSum;
     }
 
+    const peaks = overviewPeaks(originalFocus, currentFocus, side);
     const eventInfo = ds.events[event];
     const dates = OFFSETS.map(d => addDaysISO(eventInfo.day, d));
 
@@ -1462,8 +1946,9 @@
       payload: {
         state: {
           event, lo, hi, metric, topic, side, exclude: excludeNorm, inspect,
-          token, sentiment, direction, author, target, user, location, domain,
-          threshold, emotion_scope: emotionScope,
+          token, compare, wmode, pwin, sentiment, direction, author, target, user,
+          location, domain, threshold, min_history: minHistory, sm,
+          emotion_scope: emotionScope,
         },
         event: eventInfo,
         dates,
@@ -1474,6 +1959,7 @@
           current: dailySeries(current, metric, missing),
           contribution,
         },
+        overview_peaks: peaks,
         counts: countsOut,
         weighted_counts: weightedOut,
         topic_totals: topicTotalsOut,
@@ -1494,6 +1980,7 @@
         topic_space: topicSpace,
         phase: phaseSummary(new Set()),
         phase_symmetric: symmetricDays.size ? phaseSummary(symmetricDays) : null,
+        phase_robustness: ds.phaseRobustness,
         missing_days: missingDays,
       },
     };
@@ -1532,8 +2019,9 @@
       if (url.pathname === "/api/view") {
         const keys = [
           "event", "lo", "hi", "metric", "topic", "side", "exclude", "inspect",
-          "token", "sentiment", "direction", "author", "target", "user",
-          "location", "domain", "threshold", "emotion_scope",
+          "token", "compare", "wmode", "pwin", "sentiment", "direction", "author",
+          "target", "user", "location", "domain", "threshold", "min_history",
+          "sm", "emotion_scope",
         ];
         const normKey = keys.map(k => (url.searchParams.has(k) ? k + "=" + url.searchParams.get(k) : "")).join("&");
         let cached = cacheGet(normKey);

@@ -290,32 +290,34 @@ with sync_playwright() as p:
         wait(page, mode="")
         bounds(page, w, h); save(page, "03_同题用词与语气.png", w)
 
-        page.locator("#toggle").click(); wait(page, exclude=hot)
+        page.locator("#loto-detail button").filter(has_text="排除该帖实验").click(); wait(page, exclude=hot)
         assert "17.3" in page.locator("#pinned-summary").inner_text()
         assert "83.6" in page.locator("#pinned-summary").inner_text()
         assert "35.5%" in page.locator("#emotion-rows").inner_text()
         bounds(page, w, h); save(page, "04_固定词移除热帖.png", w)
 
         # Verify Liberal post-removal updates headline dynamically (never hardcodes Conservative).
-        page.locator("#restore-excluded").click(); wait(page, exclude="")
+        page.locator("#compact-restore").click(); wait(page, exclude="")
         page.locator("#clear-word").click(); wait(page, token="")
-        page.locator('.side-btn[data-side="Liberal"]').click(); wait(page, side="Liberal")
+        page.locator('#words-panel .side-btn[data-side="Liberal"]').click(); wait(page, side="Liberal")
         lib_top = page.locator("#word-rows .word-row").first.get_attribute("data-word")
         page.locator(f'.word-row[data-word="{lib_top}"]').click(); wait(page, token=lib_top)
+        page.locator('[data-panel="overview"]').click(); wait(page, panel="")
         page.locator("#toggle").click(); wait(page)
-        assert "移掉热帖后" in page.locator("#headline").inner_text()
+        assert "排除" in page.locator("#headline").inner_text()
         assert "自由派" in page.locator("#headline").inner_text()
-        page.locator("#restore-excluded").click(); wait(page, exclude="")
+        page.locator('[data-panel="words"]').click(); wait(page, panel="words")
+        page.locator("#compact-restore").click(); wait(page, exclude="")
         page.locator("#clear-word").click(); wait(page, token="")
-        page.locator('.side-btn[data-side="Conservative"]').click(); wait(page, side="")
+        page.locator('#words-panel .side-btn[data-side="Conservative"]').click(); wait(page, side="")
 
         # Re-establish Capitol T2 term + excluded hot post for timeline click + undo checks.
         page.locator("#word-input").fill("term"); page.locator('#word-search button[type="submit"]').click()
         wait(page, token="term")
-        page.locator("#toggle").click(); wait(page, exclude=hot)
+        page.locator("#loto-detail button").filter(has_text="排除该帖实验").click(); wait(page, exclude=hot)
         chart = page.locator("#timeline-chart").bounding_box()
-        step = (chart["width"] - 60) / 15
-        page.mouse.click(chart["x"] + 50 + step * 8.5, chart["y"] + 24 + (chart["height"] - 52) * .72)
+        step = (chart["width"] - 58) / 15
+        page.mouse.click(chart["x"] + 48 + step * 8.5, chart["y"] + 11 + (chart["height"] - 24) * .72)
         wait(page, lo="1", hi="1", token="term", exclude=hot)
         assert page.locator("#comment-total").inner_text().replace(",", "") == str(
             query(event="capitol", lo=1, hi=1, topic=2, token="term", exclude=hot)["counts"]["Conservative"]["comments"]
@@ -329,7 +331,7 @@ with sync_playwright() as p:
         assert page.locator("#drawer").is_visible()
         page.locator("#close-drawer").click()
         page.locator("#active-filters button").filter(has_text="清除分析筛选").click(); wait(page, token="", sentiment="")
-        page.locator("#restore-excluded").click(); wait(page, exclude="")
+        page.locator("#compact-restore").click(); wait(page, exclude="")
 
         # Phase panel with compact coordinated timeline visible!
         page.locator('[data-finding="agenda"]').click(); wait(page, panel="phase", event="capitol")
@@ -400,8 +402,10 @@ with sync_playwright() as p:
         wait(page, panel="replies", topic="9", location="Liberal")
         assert "3 / 3" in page.locator("#network-communities").inner_text()
         save(page, "10_小样本比例.png", w)
+        page.locator('[data-panel="overview"]').click(); wait(page, panel="")
         page.locator("#toggle").click(); wait(page, exclude=small_thread)
-        assert "没有双方均能判定立场的直接回复" in page.locator("#network-coverage").inner_text()
+        page.locator('[data-panel="replies"]').click(); wait(page, panel="replies")
+        assert "没有双方均可分组的直接回复" in page.locator("#network-coverage").inner_text()
         bounds(page, w, h); save(page, "11_小样本移除后.png", w)
         assert not errors, errors
         validated.append(

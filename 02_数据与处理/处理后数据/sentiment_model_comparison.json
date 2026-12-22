@@ -1,0 +1,545 @@
+{
+  "model_name": "cardiffnlp/twitter-roberta-base-sentiment-latest",
+  "corpus_size": 5777,
+  "corpus_vader_roberta_agreement": 0.5132,
+  "sampling_note": "复核集按 event × community × vader_class 12 层各抽 10 条（共 120 条）；加权指标按各层总体规模 / 10 逆概率还原。RoBERTa 的加权指标系基于同一 VADER 分层样本的 HT 估计，供相对比较参考。",
+  "models": {
+    "vader": {
+      "total": 120,
+      "exact_agreement": 58,
+      "exact_agreement_rate": 0.4833,
+      "weighted_exact_agreement_rate": 0.4691,
+      "clear_total": 102,
+      "clear_agreement": 58,
+      "clear_agreement_rate": 0.5686,
+      "weighted_clear_agreement_rate": 0.5488,
+      "macro_f1_clear": 0.5033,
+      "by_class": {
+        "negative": {
+          "n_pred": 40,
+          "agree": 31,
+          "precision_all": 0.775,
+          "weighted_precision_all": 0.8198,
+          "clear_tp": 31,
+          "clear_fp": 7,
+          "clear_fn": 27,
+          "clear_precision": 0.8158,
+          "clear_recall": 0.5345,
+          "clear_f1": 0.6458
+        },
+        "neutral": {
+          "n_pred": 40,
+          "agree": 23,
+          "precision_all": 0.575,
+          "weighted_precision_all": 0.5568,
+          "clear_tp": 23,
+          "clear_fp": 10,
+          "clear_fn": 15,
+          "clear_precision": 0.697,
+          "clear_recall": 0.6053,
+          "clear_f1": 0.6479
+        },
+        "positive": {
+          "n_pred": 40,
+          "agree": 4,
+          "precision_all": 0.1,
+          "weighted_precision_all": 0.1169,
+          "clear_tp": 4,
+          "clear_fp": 27,
+          "clear_fn": 2,
+          "clear_precision": 0.129,
+          "clear_recall": 0.6667,
+          "clear_f1": 0.2162
+        }
+      },
+      "confusion_matrix": {
+        "negative": {
+          "negative": 31,
+          "neutral": 6,
+          "positive": 1,
+          "mixed": 1,
+          "uncertain": 1
+        },
+        "neutral": {
+          "negative": 9,
+          "neutral": 23,
+          "positive": 1,
+          "mixed": 3,
+          "uncertain": 4
+        },
+        "positive": {
+          "negative": 18,
+          "neutral": 9,
+          "positive": 4,
+          "mixed": 7,
+          "uncertain": 2
+        }
+      },
+      "error_types_on_disagreement": {
+        "制度/事实误判": 14,
+        "反讽误判": 14,
+        "混合情绪": 11,
+        "词典漏识": 10,
+        "语境不足": 7,
+        "极性反转": 6
+      }
+    },
+    "roberta": {
+      "total": 120,
+      "exact_agreement": 69,
+      "exact_agreement_rate": 0.575,
+      "weighted_exact_agreement_rate": 0.572,
+      "clear_total": 102,
+      "clear_agreement": 69,
+      "clear_agreement_rate": 0.6765,
+      "weighted_clear_agreement_rate": 0.6691,
+      "macro_f1_clear": 0.6253,
+      "by_class": {
+        "negative": {
+          "n_pred": 65,
+          "agree": 43,
+          "precision_all": 0.6615,
+          "weighted_precision_all": 0.7064,
+          "clear_tp": 43,
+          "clear_fp": 14,
+          "clear_fn": 15,
+          "clear_precision": 0.7544,
+          "clear_recall": 0.7414,
+          "clear_f1": 0.7478
+        },
+        "neutral": {
+          "n_pred": 44,
+          "agree": 22,
+          "precision_all": 0.5,
+          "weighted_precision_all": 0.4368,
+          "clear_tp": 22,
+          "clear_fp": 14,
+          "clear_fn": 16,
+          "clear_precision": 0.6111,
+          "clear_recall": 0.5789,
+          "clear_f1": 0.5946
+        },
+        "positive": {
+          "n_pred": 11,
+          "agree": 4,
+          "precision_all": 0.3636,
+          "weighted_precision_all": 0.337,
+          "clear_tp": 4,
+          "clear_fp": 5,
+          "clear_fn": 2,
+          "clear_precision": 0.4444,
+          "clear_recall": 0.6667,
+          "clear_f1": 0.5333
+        }
+      },
+      "confusion_matrix": {
+        "negative": {
+          "negative": 43,
+          "neutral": 14,
+          "positive": 0,
+          "mixed": 6,
+          "uncertain": 2
+        },
+        "neutral": {
+          "negative": 12,
+          "neutral": 22,
+          "positive": 2,
+          "mixed": 3,
+          "uncertain": 5
+        },
+        "positive": {
+          "negative": 3,
+          "neutral": 2,
+          "positive": 4,
+          "mixed": 2,
+          "uncertain": 0
+        }
+      },
+      "error_types_on_disagreement": {
+        "类别分歧": 14,
+        "混合情绪": 11,
+        "反讽误判": 8,
+        "语境不足": 7,
+        "制度/事实误判": 6,
+        "词典漏识": 4,
+        "极性反转": 1
+      }
+    }
+  },
+  "corpus_distributions": {
+    "election": {
+      "Liberal": {
+        "n": 294,
+        "vader": {
+          "negative": 106,
+          "neutral": 68,
+          "positive": 120
+        },
+        "roberta": {
+          "negative": 160,
+          "neutral": 87,
+          "positive": 47
+        },
+        "model_agreement_rate": 0.5476
+      },
+      "Conservative": {
+        "n": 1905,
+        "vader": {
+          "negative": 618,
+          "neutral": 472,
+          "positive": 815
+        },
+        "roberta": {
+          "negative": 972,
+          "neutral": 777,
+          "positive": 156
+        },
+        "model_agreement_rate": 0.4861
+      }
+    },
+    "capitol": {
+      "Liberal": {
+        "n": 1389,
+        "vader": {
+          "negative": 544,
+          "neutral": 324,
+          "positive": 521
+        },
+        "roberta": {
+          "negative": 840,
+          "neutral": 422,
+          "positive": 127
+        },
+        "model_agreement_rate": 0.5673
+      },
+      "Conservative": {
+        "n": 2189,
+        "vader": {
+          "negative": 787,
+          "neutral": 478,
+          "positive": 924
+        },
+        "roberta": {
+          "negative": 1348,
+          "neutral": 670,
+          "positive": 171
+        },
+        "model_agreement_rate": 0.4979
+      }
+    }
+  },
+  "review_cases": [
+    {
+      "bucket": "roberta_fixed_vader",
+      "comment": "C-457ee9a40c24d7",
+      "event": "election",
+      "community": "Liberal",
+      "vader_class": "positive",
+      "vader_score": 0.4404,
+      "roberta_class": "negative",
+      "roberta_score": -0.872,
+      "human_class": "negative",
+      "note": "反讽误判：首屏代表误判案例，两次辱称“brainwashed”并骂“clown”，VADER 因 safe 误打 0.4404 正分。",
+      "text": "When you’re so brainwashed you force others to wear mask so you can feel safe while you’re wearing a mask? You’re a brainwashed clown."
+    },
+    {
+      "bucket": "roberta_fixed_vader",
+      "comment": "C-c9130ab36df373",
+      "event": "capitol",
+      "community": "Conservative",
+      "vader_class": "positive",
+      "vader_score": 0.1153,
+      "roberta_class": "negative",
+      "roberta_score": -0.8804,
+      "human_class": "negative",
+      "note": "反讽误判：实质批评 MLB 压榨外籍球员且以“can't win”表无奈，VADER 因 lol/advantage 误判为正面。",
+      "text": "funnily enough the criticism is that the MLB takes advantage of the players that come from those countries by underpaying them lol you really can't win"
+    },
+    {
+      "bucket": "roberta_fixed_vader",
+      "comment": "C-c74edae2bd59ff",
+      "event": "election",
+      "community": "Conservative",
+      "vader_class": "positive",
+      "vader_score": 0.8807,
+      "roberta_class": "neutral",
+      "roberta_score": 0.1963,
+      "human_class": "neutral",
+      "note": "制度/事实误判：陈述共和党 30 年普选票与胜选次数的对比事实，VADER 因两次出现 won 误打 0.8807 极高正分。",
+      "text": "Read for yourself: Also, just in general, republicans have won the popular vote for the election once in 30 years, yet have won the presidency three times."
+    },
+    {
+      "bucket": "roberta_fixed_vader",
+      "comment": "C-8f94115d943fa1",
+      "event": "election",
+      "community": "Conservative",
+      "vader_class": "positive",
+      "vader_score": 0.4215,
+      "roberta_class": "neutral",
+      "roberta_score": 0.048,
+      "human_class": "neutral",
+      "note": "制度/事实误判：回忆政客自嘲式旧闻，VADER 因 Yup/great 等口语词偏正判为正面。",
+      "text": "Yup. I remember quite a while after the election he was making a speech someplace and introduced himself as \"the former next president of the United States\"."
+    },
+    {
+      "bucket": "roberta_fixed_vader",
+      "comment": "C-83c150e735e7db",
+      "event": "capitol",
+      "community": "Liberal",
+      "vader_class": "positive",
+      "vader_score": 0.4404,
+      "roberta_class": "negative",
+      "roberta_score": -0.5463,
+      "human_class": "negative",
+      "note": "反讽误判：借比喻忧虑“民主终结”，VADER 因 taste good 忽略虚拟语气与核心担忧判正。",
+      "text": "It would taste good if the show you were watching wasn't likely to spell the end to democracy as we know it."
+    },
+    {
+      "bucket": "roberta_fixed_vader",
+      "comment": "C-cf822ec82754bb",
+      "event": "capitol",
+      "community": "Conservative",
+      "vader_class": "positive",
+      "vader_score": 0.3291,
+      "roberta_class": "neutral",
+      "roberta_score": 0.3838,
+      "human_class": "neutral",
+      "note": "制度/事实误判：客观陈述麦康奈尔连任参议员 6 年任期，VADER 因 won 误判为正面。",
+      "text": "He just won another term in November. He may not be majority leader but he's not going anywhere for 6 years."
+    },
+    {
+      "bucket": "roberta_fixed_vader",
+      "comment": "C-aa50646628382e",
+      "event": "election",
+      "community": "Liberal",
+      "vader_class": "positive",
+      "vader_score": 0.6059,
+      "roberta_class": "negative",
+      "roberta_score": -0.7842,
+      "human_class": "negative",
+      "note": "反讽误判：以“I like how...”讽刺选民双重标准，VADER 因 like/laugh/wins 误打 0.6059 高正分。",
+      "text": "I like how Hillary Clinton says deplorables and it costs her support but Trump mocks disabled reporter and people laugh and he says how stupid is Iowa then wins Iowa"
+    },
+    {
+      "bucket": "roberta_fixed_vader",
+      "comment": "C-fe0b74bd051d87",
+      "event": "capitol",
+      "community": "Liberal",
+      "vader_class": "positive",
+      "vader_score": 0.4336,
+      "roberta_class": "neutral",
+      "roberta_score": -0.0582,
+      "human_class": "neutral",
+      "note": "制度/事实误判：呼吁采取极端行动维系民主，表达紧迫立场而非乐观情绪，VADER 因 ensure/democracy 判正。",
+      "text": "These are unprecedented times and call for extreme action to ensure the continuation of our democracy."
+    },
+    {
+      "bucket": "vader_fixed_roberta",
+      "comment": "C-053e06557e83df",
+      "event": "capitol",
+      "community": "Conservative",
+      "vader_class": "negative",
+      "vader_score": -0.1779,
+      "roberta_class": "neutral",
+      "roberta_score": -0.1647,
+      "human_class": "negative",
+      "note": "一致：反讽质疑高校多元化宣传虚伪，实际态度负面，与 VADER 判定方向偶然一致。",
+      "text": "Hmm, seems I recall Universities touting their diversity and inclusion during campus tours. Not so much really actually."
+    },
+    {
+      "bucket": "vader_fixed_roberta",
+      "comment": "C-c31dd4186bbe54",
+      "event": "election",
+      "community": "Liberal",
+      "vader_class": "neutral",
+      "vader_score": 0.0,
+      "roberta_class": "negative",
+      "roberta_score": -0.7354,
+      "human_class": "neutral",
+      "note": "一致：轻松叙述听闻“戏弄民调员”的轶事，未见强烈情绪。",
+      "text": "Several Republicans told me this too. And they got polled and I didn't. They pranked the pollsters it seems !"
+    },
+    {
+      "bucket": "vader_fixed_roberta",
+      "comment": "C-191fde91829e20",
+      "event": "capitol",
+      "community": "Conservative",
+      "vader_class": "positive",
+      "vader_score": 0.4325,
+      "roberta_class": "neutral",
+      "roberta_score": 0.2427,
+      "human_class": "positive",
+      "note": "一致：明确表态认可并支持该限制规则（I see no problem with that）。",
+      "text": "I see no problem with that. When the restriction was implemented life expectancy was 45-50~, and that's for a healthy person. That's only 15-20 years. 30 still doubles that."
+    },
+    {
+      "bucket": "vader_fixed_roberta",
+      "comment": "C-a67c256cd2d9a1",
+      "event": "election",
+      "community": "Conservative",
+      "vader_class": "neutral",
+      "vader_score": 0.0,
+      "roberta_class": "negative",
+      "roberta_score": -0.6055,
+      "human_class": "neutral",
+      "note": "一致：平实叙述自己首次在回复中爆粗口，情绪色彩弱。",
+      "text": "I swore at him in my reply. And I’ve actually never done that before."
+    },
+    {
+      "bucket": "vader_fixed_roberta",
+      "comment": "C-5bc7be54408841",
+      "event": "capitol",
+      "community": "Liberal",
+      "vader_class": "negative",
+      "vader_score": -0.5864,
+      "roberta_class": "neutral",
+      "roberta_score": -0.4646,
+      "human_class": "negative",
+      "note": "一致：反问指责对方出资运送“terrorists”前往华盛顿，语气负面。",
+      "text": "Didn't she also pay for buses to get the terrorists to DC?"
+    },
+    {
+      "bucket": "vader_fixed_roberta",
+      "comment": "C-f040aded92746e",
+      "event": "election",
+      "community": "Conservative",
+      "vader_class": "neutral",
+      "vader_score": 0.0,
+      "roberta_class": "negative",
+      "roberta_score": -0.4951,
+      "human_class": "neutral",
+      "note": "一致：客观推论没有选举人团的后果，语气中性。",
+      "text": "That's what would happen without the Electoral College."
+    },
+    {
+      "bucket": "vader_fixed_roberta",
+      "comment": "C-ee872e51dd4a82",
+      "event": "election",
+      "community": "Liberal",
+      "vader_class": "neutral",
+      "vader_score": 0.0,
+      "roberta_class": "negative",
+      "roberta_score": -0.7015,
+      "human_class": "neutral",
+      "note": "一致：玩笑式拒接电话建议，情绪色彩较弱。",
+      "text": "Send them to a voicemail with out of service tones."
+    },
+    {
+      "bucket": "vader_fixed_roberta",
+      "comment": "C-55eea929643c76",
+      "event": "election",
+      "community": "Liberal",
+      "vader_class": "neutral",
+      "vader_score": 0.0258,
+      "roberta_class": "negative",
+      "roberta_score": -0.6536,
+      "human_class": "neutral",
+      "note": "一致：简短陈述性判断，接近中性。",
+      "text": "It doesn’t matter for 50% of Americans."
+    },
+    {
+      "bucket": "both_wrong",
+      "comment": "C-73c4383b62023d",
+      "event": "election",
+      "community": "Conservative",
+      "vader_class": "neutral",
+      "vader_score": 0.0258,
+      "roberta_class": "negative",
+      "roberta_score": -0.8423,
+      "human_class": "mixed",
+      "note": "混合情绪：主张理性看待对手（非纯粹敌意），同时批评民主党低估特朗普犯错。",
+      "text": "I don’t like assuming my opponents are fools when they control pretty much half the country. The Democrats make that mistake with Trump."
+    },
+    {
+      "bucket": "both_wrong",
+      "comment": "C-a4aeae1d34d38d",
+      "event": "election",
+      "community": "Conservative",
+      "vader_class": "positive",
+      "vader_score": 0.0772,
+      "roberta_class": "negative",
+      "roberta_score": -0.5872,
+      "human_class": "neutral",
+      "note": "制度/事实误判：客观说明选举人票分配与人口不成比例，VADER 轻微越过 +0.05 误判为正面。",
+      "text": "The electoral college votes are NOT proportional to the number of people in each state. Voters in less populous states are over-represented."
+    },
+    {
+      "bucket": "both_wrong",
+      "comment": "C-df18bde9d3114e",
+      "event": "election",
+      "community": "Liberal",
+      "vader_class": "neutral",
+      "vader_score": -0.0258,
+      "roberta_class": "negative",
+      "roberta_score": -0.742,
+      "human_class": "mixed",
+      "note": "混合情绪：同时赞美海滨风景（pretty）并贬低当地人（ugly），正负抵消致 VADER 判中性。",
+      "text": "I live in So Cal. While Newport Beach and the Orange County coast are pretty too look at, the people though are ugly. I live in the San Fernando Valley (818)."
+    },
+    {
+      "bucket": "both_wrong",
+      "comment": "C-ba23e70ecf3450",
+      "event": "capitol",
+      "community": "Conservative",
+      "vader_class": "positive",
+      "vader_score": 0.6249,
+      "roberta_class": "negative",
+      "roberta_score": -0.7622,
+      "human_class": "mixed",
+      "note": "混合情绪：前半预测左派“取消文化”打压（负面），后半表达对当事人敢于逆流而上的尊重（正面）。",
+      "text": "Honestly, the left will probably cancel her for this. I have a bit of respect for her going against the grain."
+    },
+    {
+      "bucket": "both_wrong",
+      "comment": "C-bb93d80192f58b",
+      "event": "capitol",
+      "community": "Conservative",
+      "vader_class": "positive",
+      "vader_score": 0.34,
+      "roberta_class": "neutral",
+      "roberta_score": 0.1689,
+      "human_class": "mixed",
+      "note": "混合情绪：肯定 Index 设备更优，同时吐槽价格昂贵并排斥 Facebook 账号，VADER 仅取正向得分。",
+      "text": "I bit the bullet and bought an Index. It’s a better rig anyway although considerably more expensive. I’ll take that hit though to not have to have a fb account."
+    },
+    {
+      "bucket": "both_wrong",
+      "comment": "C-3e006288ab501f",
+      "event": "election",
+      "community": "Liberal",
+      "vader_class": "negative",
+      "vader_score": -0.3818,
+      "roberta_class": "negative",
+      "roberta_score": -0.9208,
+      "human_class": "neutral",
+      "note": "极性反转：借车险推销老梗幽默解释为何不接陌生民调电话，非真实政治愤怒，VADER 因 annoyed 误判负面。",
+      "text": "I would never answer, I’m too annoyed at finding out that my cars extended warranty is about to expire."
+    },
+    {
+      "bucket": "both_wrong",
+      "comment": "C-46e276d305284d",
+      "event": "capitol",
+      "community": "Conservative",
+      "vader_class": "positive",
+      "vader_score": 0.7579,
+      "roberta_class": "positive",
+      "roberta_score": 0.2643,
+      "human_class": "negative",
+      "note": "反讽误判：借“throw like girls”及讽刺性中性措辞讥讽对手，VADER 因 lucky/like 误打 0.7579 高正分。",
+      "text": "It is lucky that they all throw like girls. Oooops sorry. They throw like uterus possessing people."
+    },
+    {
+      "bucket": "both_wrong",
+      "comment": "C-1e61b90ea50294",
+      "event": "election",
+      "community": "Liberal",
+      "vader_class": "negative",
+      "vader_score": -0.7594,
+      "roberta_class": "negative",
+      "roberta_score": -0.6044,
+      "human_class": "neutral",
+      "note": "制度/事实误判：澄清自身辩论立场，词面虽含 bully/mock/disability 但语气偏辨析澄清。",
+      "text": "I’m not arguing he isn’t a bully. I’m arguing he didn’t mock a person for their disability."
+    }
+  ]
+}
