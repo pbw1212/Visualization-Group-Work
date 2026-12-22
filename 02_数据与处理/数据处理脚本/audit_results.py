@@ -99,7 +99,13 @@ for threshold in (.7, .8, .9):
         P / f"classified_{int(threshold * 100)}.parquet", index=False
     )
 
-# Preserve existing manual/AI review columns when regenerating the stratified review list.
+# Preserve existing review columns when regenerating the 360-row stratified blind review list.
+FLAG_LABELS = {
+    "missing_context": "缺语境",
+    "sarcasm": "反讽",
+    "missing_context; sarcasm": "缺语境+反讽",
+}
+
 review_path = P / "sentiment_review.csv"
 existing = {}
 if review_path.exists():
@@ -107,25 +113,62 @@ if review_path.exists():
     for r in prev.itertuples():
         existing[r.comment] = {
             "human_class": getattr(r, "human_class", ""),
+            "context_flag": getattr(r, "context_flag", ""),
             "note": getattr(r, "note", ""),
-            "assistant_review": getattr(r, "assistant_review", ""),
-            "assistant_note": getattr(r, "assistant_note", ""),
         }
 
+# Round-robin sampling across threads per stratum (event x community x vader_class, 30 per stratum = 360)
+rng = np.random.default_rng(42)
+picked = []
+for (_, _, _), g in comments.groupby(["event", "community", "sentiment_class"]):
+    by_thread = {}
+    for tid, tg in g.groupby("thread"):
+        idx = tg.index.to_numpy().copy()
+        rng.shuffle(idx)
+        by_thread[tid] = list(idx)
+    tids = list(by_thread.keys())
+    rng.shuffle(tids)
+
+    chosen_idx = []
+    while len(chosen_idx) < 30:
+        progressed = False
+        for tid in tids:
+            if by_thread[tid] and len(chosen_idx) < 30:
+                chosen_idx.append(by_thread[tid].pop())
+                progressed = True
+        if not progressed:
+            break
+
+    sub = comments.loc[chosen_idx].copy()
+    sub["stratum_N"] = len(g)
+    sub["stratum_n"] = len(sub)
+    sub["stratum_weight"] = len(g) / len(sub)
+    picked.append(sub)
+
+master = pd.concat(picked, ignore_index=True).sample(frac=1.0, random_state=42).reset_index(drop=True)
 samples = []
-for (event, community, sentiment), g in comments.groupby(["event", "community", "sentiment_class"]):
-    sample = g.sample(min(10, len(g)), random_state=42)
-    for r in sample.itertuples():
-        kept = existing.get(r.comment, {})
-        row = {
-            "event": event, "community": community, "comment": r.comment, "text": r.text,
-            "vader_score": r.sentiment, "vader_class": sentiment,
-            "human_class": kept.get("human_class", ""), "note": kept.get("note", ""),
-        }
-        if existing and any("assistant_review" in v for v in existing.values()):
-            row["assistant_review"] = kept.get("assistant_review", "")
-            row["assistant_note"] = kept.get("assistant_note", "")
-        samples.append(row)
+for idx, r in enumerate(master.itertuples(), start=1):
+    kept = existing.get(r.comment, {})
+    flag = str(kept.get("context_flag", "")).strip()
+    note = str(kept.get("note", "")).strip()
+    if not note:
+        note = FLAG_LABELS.get(flag, flag) if flag else ("常规语境" if kept.get("human_class", "").strip() else "")
+    samples.append({
+        "sample_id": f"S{idx:03d}",
+        "event": r.event,
+        "community": r.community,
+        "thread": r.thread,
+        "comment": r.comment,
+        "text": r.text,
+        "vader_score": r.sentiment,
+        "vader_class": r.sentiment_class,
+        "human_class": kept.get("human_class", ""),
+        "context_flag": flag,
+        "note": note,
+        "stratum_N": int(r.stratum_N),
+        "stratum_n": int(r.stratum_n),
+        "stratum_weight": round(float(r.stratum_weight), 6),
+    })
 
 review_df = pd.DataFrame(samples)
 review_df.to_csv(review_path, index=False, encoding="utf-8-sig")
@@ -157,28 +200,46 @@ if len(reviewed) == len(review_df) and len(review_df) > 0:
         cnt = Counter(sub.human_class)
         confusion[vc] = {col: int(cnt[col]) for col in all_cols}
 
-    err_types = Counter(
-        str(n).split("：", 1)[0].split(":", 1)[0].strip()
-        for n in reviewed.note
-    )
+    err_types = Counter()
+    for r in reviewed.itertuples():
+        flag = str(r.context_flag).strip()
+        if r.human_class == r.vader_class:
+            err_types["一致"] += 1
+        elif flag:
+            err_types[FLAG_LABELS.get(flag, flag)] += 1
+        else:
+            err_types["常规语境分歧"] += 1
+
     showcase = []
-    for cid, label in [
-        ("C-457ee9a40c24d7", "典型反讽/辱骂误判"),
-        ("C-185752efa6c35b", "典型极性反转误判"),
-    ]:
-        hit = reviewed[reviewed.comment == cid]
-        if not hit.empty:
-            r = hit.iloc[0]
-            showcase.append({
-                "comment": cid,
-                "case_type": label,
-                "community": str(r.community),
-                "vader_score": float(r.vader_score),
-                "vader_class": str(r.vader_class),
-                "human_class": str(r.human_class),
-                "note": str(r.note),
-                "text": str(r.text),
-            })
+    # Pick representative VADER positive -> human negative misclassifications (sarcasm & polarity mismatch)
+    sarc_hits = reviewed[(reviewed.vader_class == "positive") & (reviewed.human_class == "negative") & (reviewed.context_flag.str.contains("sarcasm", na=False))]
+    sarc_hits = sarc_hits.assign(d=(sarc_hits.text.str.len() - 120).abs()).sort_values(["d", "comment"])
+    if not sarc_hits.empty:
+        r = sarc_hits.iloc[0]
+        showcase.append({
+            "comment": str(r.comment),
+            "case_type": "典型反讽误判",
+            "community": str(r.community),
+            "vader_score": float(r.vader_score),
+            "vader_class": str(r.vader_class),
+            "human_class": str(r.human_class),
+            "note": str(r.note),
+            "text": str(r.text),
+        })
+    plain_hits = reviewed[(reviewed.vader_class == "positive") & (reviewed.human_class == "negative") & (reviewed.context_flag == "")]
+    plain_hits = plain_hits.assign(d=(plain_hits.text.str.len() - 120).abs()).sort_values(["d", "comment"])
+    if not plain_hits.empty:
+        r = plain_hits.iloc[0]
+        showcase.append({
+            "comment": str(r.comment),
+            "case_type": "典型极性反转误判",
+            "community": str(r.community),
+            "vader_score": float(r.vader_score),
+            "vader_class": str(r.vader_class),
+            "human_class": str(r.human_class),
+            "note": str(r.note),
+            "text": str(r.text),
+        })
 
     sentiment_audit = {
         "total": int(total),

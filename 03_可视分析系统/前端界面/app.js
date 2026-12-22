@@ -58,7 +58,7 @@ function modelTooltip() {
     const exP = (cmp.exact_agreement_rate * 100).toFixed(1);
     const wP = (cmp.weighted_exact_agreement_rate * 100).toFixed(1);
     const name = state.sm === "roberta" ? "Twitter-RoBERTa 预训练分类" : "VADER 情感词典自动判定";
-    return `${name}\n120 条分层复核精确一致率 ${exP}%（加权 ${wP}%）\n负面精确率 ${negP}% · 正面精确率 ${posP}%`;
+    return `${name}\n${cmp.total} 条盲标分层复核精确一致率 ${exP}%（加权 ${wP}%）\n负面精确率 ${negP}% · 正面精确率 ${posP}%`;
   }
   const audit = meta?.sentiment_audit;
   if (!audit) return "VADER 英文情感词典自动判定（反讽或反话可能存在误差）";
@@ -67,7 +67,7 @@ function modelTooltip() {
     ? (audit.by_vader_class.positive.precision * 100).toFixed(1) : "—";
   const negPct = audit.by_vader_class?.negative?.precision != null
     ? (audit.by_vader_class.negative.precision * 100).toFixed(1) : "—";
-  return `VADER 英文情感词典自动判定\n120 条分层复核总一致率 ${allPct}%（负面精确率 ${negPct}%、正面精确率 ${posPct}%）`;
+  return `VADER 英文情感词典自动判定\n${audit.total} 条盲标分层复核总一致率 ${allPct}%（负面精确率 ${negPct}%、正面精确率 ${posPct}%）`;
 }
 
 function readState() {
@@ -1413,7 +1413,7 @@ function renderEmotion() {
     const posP = (activeM.by_class.positive.precision_all * 100).toFixed(1);
     const mf1 = activeM.macro_f1_clear.toFixed(3);
     const extra = otherM ? `（对照 ${otherKey === "roberta" ? "RoBERTa" : "VADER"} 一致率 ${(otherM.exact_agreement_rate * 100).toFixed(1)}%、Macro-F1 ${otherM.macro_f1_clear.toFixed(3)}）` : "";
-    text("tone-audit", `120 条分层复核 · ${smLabel()} 精确一致率 ${ex}%（加权 ${wex}%）、清晰三类 Macro-F1 ${mf1}、自动正面精确率 ${posP}%${extra}。`);
+    text("tone-audit", `${activeM.total} 条盲标分层复核 · ${smLabel()} 精确一致率 ${ex}%（加权 ${wex}%）、清晰三类 Macro-F1 ${mf1}、自动正面精确率 ${posP}%${extra}。`);
   } else {
     const reviewed = meta?.sentiment_audit?.by_vader_class?.positive;
     text("tone-audit", reviewed?.n
@@ -2648,7 +2648,8 @@ function showToneDisagreements() {
     ["vader_fixed_roberta", "VADER 修正 Twitter-RoBERTa"],
     ["both_wrong", "两模型均与人工复核不一致"],
   ];
-  const nodes = [element("p", "", "以下样例来自 120 条分层复核集，用于展示自动分类与人工复核不一致的典型语境（反讽、辱骂、制度事实陈述等）。")];
+  const nAudit = meta?.sentiment_comparison?.models?.vader?.total || meta?.sentiment_audit?.total || 0;
+  const nodes = [element("p", "", `以下样例来自 ${nAudit} 条单人盲标分层复核集，用于展示自动分类与人工复核不一致的典型语境（反讽、缺语境、极性反转等）。`)];
   buckets.forEach(([key, heading]) => {
     const items = cases.filter(c => c.bucket === key);
     if (!items.length) return;
@@ -2812,7 +2813,7 @@ function showMethodology() {
   const ta = meta?.topic_audit;
   let vText;
   if (cmp) {
-    vText = `120 条分层样本复核结果：VADER 精确一致率 ${(cmp.vader.exact_agreement_rate * 100).toFixed(1)}%（加权 ${(cmp.vader.weighted_exact_agreement_rate * 100).toFixed(1)}%，Macro-F1 ${cmp.vader.macro_f1_clear.toFixed(3)}，自动正面精确率 ${(cmp.vader.by_class.positive.precision_all * 100).toFixed(1)}%）；Twitter-RoBERTa 精确一致率 ${(cmp.roberta.exact_agreement_rate * 100).toFixed(1)}%（加权 ${(cmp.roberta.weighted_exact_agreement_rate * 100).toFixed(1)}%，Macro-F1 ${cmp.roberta.macro_f1_clear.toFixed(3)}，自动正面精确率 ${(cmp.roberta.by_class.positive.precision_all * 100).toFixed(1)}%）。`;
+    vText = `${cmp.vader.total} 条单人盲标分层复核结果：VADER 精确一致率 ${(cmp.vader.exact_agreement_rate * 100).toFixed(1)}%（加权 ${(cmp.vader.weighted_exact_agreement_rate * 100).toFixed(1)}%，Macro-F1 ${cmp.vader.macro_f1_clear.toFixed(3)}，自动正面精确率 ${(cmp.vader.by_class.positive.precision_all * 100).toFixed(1)}%）；Twitter-RoBERTa 精确一致率 ${(cmp.roberta.exact_agreement_rate * 100).toFixed(1)}%（加权 ${(cmp.roberta.weighted_exact_agreement_rate * 100).toFixed(1)}%，Macro-F1 ${cmp.roberta.macro_f1_clear.toFixed(3)}，自动正面精确率 ${(cmp.roberta.by_class.positive.precision_all * 100).toFixed(1)}%）。`;
   } else {
     vText = "情绪由 VADER 按 ±0.05 阈值自动判定，因政治评论常见反讽与引用，存在显著误差。";
   }

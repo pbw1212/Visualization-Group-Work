@@ -1,4 +1,5 @@
-"""Compare VADER baseline vs Twitter-RoBERTa sentiment model against the 120-row audit."""
+"""Compare VADER baseline vs Twitter-RoBERTa sentiment model against the stratified blind audit."""
+import argparse
 from collections import Counter
 import json
 from pathlib import Path
@@ -6,13 +7,16 @@ import time
 
 import numpy as np
 import pandas as pd
-import torch
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 P = Path(__file__).resolve().parents[1] / "处理后数据"
 MODEL_NAME = "cardiffnlp/twitter-roberta-base-sentiment-latest"
 CLASSES = ["negative", "neutral", "positive"]
 ALL_HUMAN_COLS = ["negative", "neutral", "positive", "mixed", "uncertain"]
+FLAG_LABELS = {
+    "missing_context": "缺语境",
+    "sarcasm": "反讽",
+    "missing_context; sarcasm": "缺语境+反讽",
+}
 
 
 def preprocess_for_roberta(text: str) -> str:
@@ -98,12 +102,17 @@ def evaluate_model(df_eval: pd.DataFrame, pred_col: str, strata_weights: dict):
         cnt = Counter(sub_all["human_class"])
         confusion[cls] = {h: int(cnt[h]) for h in ALL_HUMAN_COLS}
 
-    # Error counts by error tag among disagreements
+    # Error counts by context flag / error tag among disagreements
     err_cnt = Counter()
     for r in df_eval.itertuples():
         if getattr(r, pred_col) != r.human_class:
-            tag = str(r.note).split("：", 1)[0].split(":", 1)[0].strip()
-            err_cnt[tag if tag and tag != "一致" else "类别分歧"] += 1
+            flag = str(getattr(r, "context_flag", "")).strip()
+            if flag:
+                tag = FLAG_LABELS.get(flag, flag)
+            else:
+                raw_note = str(getattr(r, "note", "")).split("：", 1)[0].split(":", 1)[0].strip()
+                tag = raw_note if raw_note and raw_note not in ("一致", "常规语境") else "常规语境分歧"
+            err_cnt[tag] += 1
 
     return {
         "total": int(total),
@@ -122,20 +131,42 @@ def evaluate_model(df_eval: pd.DataFrame, pred_col: str, strata_weights: dict):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--repredict",
+        action="store_true",
+        help="Re-run Twitter-RoBERTa inference even if roberta_class/roberta_score already exist.",
+    )
+    args = parser.parse_args()
+
     t0 = time.time()
     comments = pd.read_parquet(P / "comments.parquet")
     review = pd.read_csv(P / "sentiment_review.csv", dtype=str).fillna("")
+    n_rev = len(review)
 
-    device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
-    print(f"Loading {MODEL_NAME} on {device}...", flush=True)
-    tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
-    model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME).to(device)
+    has_cached = (
+        "roberta_class" in comments.columns
+        and "roberta_score" in comments.columns
+        and comments["roberta_class"].notna().all()
+        and (comments["roberta_class"].astype(str).str.strip() != "").all()
+        and comments["roberta_score"].notna().all()
+    )
+    if args.repredict or not has_cached:
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-    preds, scores = predict_all(comments["text"].tolist(), tokenizer, model, device, batch_size=64)
-    comments["roberta_class"] = preds
-    comments["roberta_score"] = scores
-    comments.to_parquet(P / "comments.parquet", index=False)
-    print(f"Predicted {len(comments)} comments in {time.time() - t0:.1f}s", flush=True)
+        device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+        print(f"Loading {MODEL_NAME} on {device}...", flush=True)
+        tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+        model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME).to(device)
+
+        preds, scores = predict_all(comments["text"].tolist(), tokenizer, model, device, batch_size=64)
+        comments["roberta_class"] = preds
+        comments["roberta_score"] = scores
+        comments.to_parquet(P / "comments.parquet", index=False)
+        print(f"Predicted {len(comments)} comments in {time.time() - t0:.1f}s", flush=True)
+    else:
+        print(f"Reusing cached RoBERTa predictions for {len(comments)} comments.", flush=True)
 
     # Stratum population counts for HT inverse-probability weights (stratified by event × community × vader_class)
     pop_counts = comments.groupby(["event", "community", "sentiment_class"]).size().to_dict()
@@ -200,7 +231,11 @@ def main():
         "model_name": MODEL_NAME,
         "corpus_size": int(len(comments)),
         "corpus_vader_roberta_agreement": round(float((comments.sentiment_class == comments.roberta_class).mean()), 4),
-        "sampling_note": "复核集按 event × community × vader_class 12 层各抽 10 条（共 120 条）；加权指标按各层总体规模 / 10 逆概率还原。RoBERTa 的加权指标系基于同一 VADER 分层样本的 HT 估计，供相对比较参考。",
+        "sampling_note": (
+            f"复核集按 event × community × vader_class 12 层每层按帖轮询分散抽取 "
+            f"{n_rev // 12} 条（共 {n_rev} 条，单人盲标隐藏算法标签与社区来源）；"
+            "加权指标按各层总体规模 / 层内样本数逆概率还原。RoBERTa 的加权指标系基于同一 VADER 分层样本的 HT 估计，供相对比较参考。"
+        ),
         "models": {
             "vader": vader_eval,
             "roberta": roberta_eval,
@@ -214,7 +249,7 @@ def main():
     print("\n=== SUMMARY ===")
     for name, res in [("VADER", vader_eval), ("RoBERTa", roberta_eval)]:
         print(
-            f"{name:8s} exact={res['exact_agreement']}/120 ({res['exact_agreement_rate']*100:.1f}%) "
+            f"{name:8s} exact={res['exact_agreement']}/{n_rev} ({res['exact_agreement_rate']*100:.1f}%) "
             f"w_exact={res['weighted_exact_agreement_rate']*100:.1f}% "
             f"clear={res['clear_agreement']}/{res['clear_total']} ({res['clear_agreement_rate']*100:.1f}%) "
             f"macro_f1={res['macro_f1_clear']:.3f} "

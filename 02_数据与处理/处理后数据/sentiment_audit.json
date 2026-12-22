@@ -1,86 +1,84 @@
 {
-  "total": 120,
-  "reviewed": 120,
-  "exact_agreement": 58,
-  "exact_agreement_rate": 0.4833,
-  "clear_total": 102,
-  "clear_agreement": 58,
-  "clear_agreement_rate": 0.5686,
+  "total": 360,
+  "reviewed": 360,
+  "exact_agreement": 151,
+  "exact_agreement_rate": 0.4194,
+  "clear_total": 307,
+  "clear_agreement": 151,
+  "clear_agreement_rate": 0.4919,
   "by_vader_class": {
     "negative": {
-      "n": 40,
-      "agree": 31,
-      "precision": 0.775,
-      "clear_n": 38,
-      "clear_precision": 0.8158
+      "n": 120,
+      "agree": 104,
+      "precision": 0.8667,
+      "clear_n": 115,
+      "clear_precision": 0.9043
     },
     "neutral": {
-      "n": 40,
-      "agree": 23,
-      "precision": 0.575,
-      "clear_n": 33,
-      "clear_precision": 0.697
+      "n": 120,
+      "agree": 37,
+      "precision": 0.3083,
+      "clear_n": 95,
+      "clear_precision": 0.3895
     },
     "positive": {
-      "n": 40,
-      "agree": 4,
-      "precision": 0.1,
-      "clear_n": 31,
-      "clear_precision": 0.129
+      "n": 120,
+      "agree": 10,
+      "precision": 0.0833,
+      "clear_n": 97,
+      "clear_precision": 0.1031
     }
   },
   "confusion_matrix": {
     "negative": {
-      "negative": 31,
-      "neutral": 6,
-      "positive": 1,
-      "mixed": 1,
-      "uncertain": 1
-    },
-    "neutral": {
-      "negative": 9,
-      "neutral": 23,
+      "negative": 104,
+      "neutral": 10,
       "positive": 1,
       "mixed": 3,
-      "uncertain": 4
+      "uncertain": 2
+    },
+    "neutral": {
+      "negative": 53,
+      "neutral": 37,
+      "positive": 5,
+      "mixed": 2,
+      "uncertain": 23
     },
     "positive": {
-      "negative": 18,
-      "neutral": 9,
-      "positive": 4,
-      "mixed": 7,
-      "uncertain": 2
+      "negative": 65,
+      "neutral": 22,
+      "positive": 10,
+      "mixed": 9,
+      "uncertain": 14
     }
   },
   "error_types": {
-    "一致": 58,
-    "制度/事实误判": 14,
-    "反讽误判": 14,
-    "混合情绪": 11,
-    "词典漏识": 10,
-    "语境不足": 7,
-    "极性反转": 6
+    "一致": 151,
+    "常规语境分歧": 100,
+    "缺语境": 80,
+    "反讽": 15,
+    "缺语境+反讽": 14
   },
   "showcase_cases": [
     {
-      "comment": "C-457ee9a40c24d7",
-      "case_type": "典型反讽/辱骂误判",
+      "comment": "C-ebb1ee83531fd9",
+      "case_type": "典型反讽误判",
       "community": "Liberal",
-      "vader_score": 0.4404,
+      "vader_score": 0.6908,
       "vader_class": "positive",
       "human_class": "negative",
-      "note": "反讽误判：首屏代表误判案例，两次辱称“brainwashed”并骂“clown”，VADER 因 safe 误打 0.4404 正分。",
-      "text": "When you’re so brainwashed you force others to wear mask so you can feel safe while you’re wearing a mask? You’re a brainwashed clown."
+      "note": "反讽",
+      "text": "Good for them. It's a lot easier on the rest of us if they just carve the swastika into their own forehead."
     },
     {
-      "comment": "C-185752efa6c35b",
+      "comment": "C-1c3a7cf0a2dc85",
       "case_type": "典型极性反转误判",
       "community": "Liberal",
-      "vader_score": -0.6908,
-      "vader_class": "negative",
-      "human_class": "positive",
-      "note": "极性反转：表达大选结束后的巨大释怀与喜极而泣，VADER 因 tears/madness 错判为 -0.6908 强负面。",
-      "text": "What a release I'm actually in tears. 48-year-old ex-marine and I'm in tears. The madness is over."
+      "vader_score": 0.6705,
+      "vader_class": "positive",
+      "human_class": "negative",
+      "note": "常规语境",
+      "text": "They’re going around the true meaning of the law, California needs to clean it up and be very very specific about the rules."
     }
   ]
 }
