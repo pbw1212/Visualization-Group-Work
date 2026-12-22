@@ -1,0 +1,1389 @@
+{
+  "note": "固定随机种子 42（同主样本 match_sample.py），自由派保持全量普查，保守派按每日 8 / 16 / 32 帖及全量匹配四个规模比较。情感列采用 VADER 全量基线；Twitter-RoBERTa 复核对照详见主样本 sentiment_model_comparison.json。",
+  "scales": [
+    {
+      "scale": "8",
+      "label": "每日 8 帖",
+      "funnel": {
+        "sampled_shares": 366,
+        "matched_threads": 366,
+        "conservative_threads": 232,
+        "liberal_threads": 134,
+        "valid_comments": 5779,
+        "unique_authors": 2714,
+        "direct_replies": 3020,
+        "classified_replies_80_5": 1550,
+        "cross_replies_80_5": 19
+      },
+      "finding1_nov3": {
+        "nov3_comments": 580,
+        "nov3_authors": 281,
+        "top_post_comments": 422,
+        "top_post_share_pct": 72.8,
+        "nov3_comments_after": 158,
+        "nov3_authors_after": 91,
+        "peak_comment_offset_before": 0,
+        "peak_author_offset_before": 0,
+        "peak_comment_offset_after": 0,
+        "peak_author_offset_after": -2,
+        "peak_comment_after_value": 158,
+        "peak_author_after_value": 99,
+        "author_peak_shifts_after_exclude": true
+      },
+      "finding2_term_vs_election": {
+        "capitol_t2_conservative_threads": 18,
+        "capitol_t2_conservative_comments": 610,
+        "has_mcconnell_post": true,
+        "mcconnell_term_share_pct": 92.2,
+        "term_hits": 51,
+        "term_rates_before": {
+          "comment": 83.6,
+          "author": 101.4,
+          "thread": 20.4
+        },
+        "election_rates_before": {
+          "comment": 60.7,
+          "author": 62.7,
+          "thread": 31.9
+        },
+        "term_rates_after_mcconnell": {
+          "comment": 17.3,
+          "author": 18.3,
+          "thread": 14.3
+        },
+        "election_rates_after_mcconnell": {
+          "comment": 82.3,
+          "author": 85.6,
+          "thread": 31.0
+        },
+        "reversal_on_exclude": true
+      },
+      "sentiment_vader": {
+        "election": {
+          "Liberal": {
+            "n": 294,
+            "negative_pct": 36.1,
+            "neutral_pct": 23.1,
+            "positive_pct": 40.8
+          },
+          "Conservative": {
+            "n": 1907,
+            "negative_pct": 32.5,
+            "neutral_pct": 24.8,
+            "positive_pct": 42.7
+          }
+        },
+        "capitol": {
+          "Liberal": {
+            "n": 1389,
+            "negative_pct": 39.2,
+            "neutral_pct": 23.3,
+            "positive_pct": 37.5
+          },
+          "Conservative": {
+            "n": 2189,
+            "negative_pct": 36.0,
+            "neutral_pct": 21.8,
+            "positive_pct": 42.2
+          }
+        }
+      },
+      "finding4_cross": {
+        "election": {
+          "thr70_min5": {
+            "Liberal": {
+              "cross": 10,
+              "eligible": 19,
+              "pairs": 5,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 509,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr70_min6": {
+            "Liberal": {
+              "cross": 4,
+              "eligible": 13,
+              "pairs": 4,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 497,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr70_min10": {
+            "Liberal": {
+              "cross": 1,
+              "eligible": 7,
+              "pairs": 1,
+              "threads": 1
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 424,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min5": {
+            "Liberal": {
+              "cross": 9,
+              "eligible": 18,
+              "pairs": 4,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 509,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min6": {
+            "Liberal": {
+              "cross": 3,
+              "eligible": 12,
+              "pairs": 3,
+              "threads": 2
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 497,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min10": {
+            "Liberal": {
+              "cross": 0,
+              "eligible": 6,
+              "pairs": 0,
+              "threads": 0
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 424,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min5": {
+            "Liberal": {
+              "cross": 8,
+              "eligible": 16,
+              "pairs": 3,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 509,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min6": {
+            "Liberal": {
+              "cross": 2,
+              "eligible": 10,
+              "pairs": 2,
+              "threads": 2
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 497,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min10": {
+            "Liberal": {
+              "cross": 0,
+              "eligible": 6,
+              "pairs": 0,
+              "threads": 0
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 424,
+              "pairs": 0,
+              "threads": 0
+            }
+          }
+        },
+        "capitol": {
+          "thr70_min5": {
+            "Liberal": {
+              "cross": 11,
+              "eligible": 73,
+              "pairs": 10,
+              "threads": 8
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 951,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr70_min6": {
+            "Liberal": {
+              "cross": 10,
+              "eligible": 65,
+              "pairs": 9,
+              "threads": 7
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 916,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr70_min10": {
+            "Liberal": {
+              "cross": 7,
+              "eligible": 40,
+              "pairs": 6,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 859,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min5": {
+            "Liberal": {
+              "cross": 10,
+              "eligible": 72,
+              "pairs": 9,
+              "threads": 7
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 951,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min6": {
+            "Liberal": {
+              "cross": 9,
+              "eligible": 64,
+              "pairs": 8,
+              "threads": 6
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 916,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min10": {
+            "Liberal": {
+              "cross": 6,
+              "eligible": 39,
+              "pairs": 5,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 859,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min5": {
+            "Liberal": {
+              "cross": 5,
+              "eligible": 64,
+              "pairs": 4,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 951,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min6": {
+            "Liberal": {
+              "cross": 5,
+              "eligible": 58,
+              "pairs": 4,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 916,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min10": {
+            "Liberal": {
+              "cross": 2,
+              "eligible": 35,
+              "pairs": 1,
+              "threads": 1
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 859,
+              "pairs": 0,
+              "threads": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "scale": "16",
+      "label": "每日 16 帖",
+      "funnel": {
+        "sampled_shares": 598,
+        "matched_threads": 598,
+        "conservative_threads": 464,
+        "liberal_threads": 134,
+        "valid_comments": 11098,
+        "unique_authors": 4284,
+        "direct_replies": 5926,
+        "classified_replies_80_5": 3546,
+        "cross_replies_80_5": 19
+      },
+      "finding1_nov3": {
+        "nov3_comments": 796,
+        "nov3_authors": 405,
+        "top_post_comments": 422,
+        "top_post_share_pct": 53.0,
+        "nov3_comments_after": 374,
+        "nov3_authors_after": 218,
+        "peak_comment_offset_before": 0,
+        "peak_author_offset_before": 0,
+        "peak_comment_offset_after": -2,
+        "peak_author_offset_after": -2,
+        "peak_comment_after_value": 499,
+        "peak_author_after_value": 320,
+        "author_peak_shifts_after_exclude": true
+      },
+      "finding2_term_vs_election": {
+        "capitol_t2_conservative_threads": 52,
+        "capitol_t2_conservative_comments": 1388,
+        "has_mcconnell_post": true,
+        "mcconnell_term_share_pct": 81.0,
+        "term_hits": 58,
+        "term_rates_before": {
+          "comment": 41.8,
+          "author": 56.3,
+          "thread": 9.8
+        },
+        "election_rates_before": {
+          "comment": 56.9,
+          "author": 61.4,
+          "thread": 56.8
+        },
+        "term_rates_after_mcconnell": {
+          "comment": 10.9,
+          "author": 13.9,
+          "thread": 7.5
+        },
+        "election_rates_after_mcconnell": {
+          "comment": 60.5,
+          "author": 64.4,
+          "thread": 57.0
+        },
+        "reversal_on_exclude": false
+      },
+      "sentiment_vader": {
+        "election": {
+          "Liberal": {
+            "n": 294,
+            "negative_pct": 36.1,
+            "neutral_pct": 23.1,
+            "positive_pct": 40.8
+          },
+          "Conservative": {
+            "n": 4146,
+            "negative_pct": 35.5,
+            "neutral_pct": 24.0,
+            "positive_pct": 40.4
+          }
+        },
+        "capitol": {
+          "Liberal": {
+            "n": 1389,
+            "negative_pct": 39.2,
+            "neutral_pct": 23.3,
+            "positive_pct": 37.5
+          },
+          "Conservative": {
+            "n": 5269,
+            "negative_pct": 37.5,
+            "neutral_pct": 22.5,
+            "positive_pct": 40.0
+          }
+        }
+      },
+      "finding4_cross": {
+        "election": {
+          "thr70_min5": {
+            "Liberal": {
+              "cross": 10,
+              "eligible": 19,
+              "pairs": 5,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 1105,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr70_min6": {
+            "Liberal": {
+              "cross": 4,
+              "eligible": 13,
+              "pairs": 4,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 1040,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr70_min10": {
+            "Liberal": {
+              "cross": 1,
+              "eligible": 7,
+              "pairs": 1,
+              "threads": 1
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 878,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min5": {
+            "Liberal": {
+              "cross": 9,
+              "eligible": 18,
+              "pairs": 4,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 1100,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min6": {
+            "Liberal": {
+              "cross": 3,
+              "eligible": 12,
+              "pairs": 3,
+              "threads": 2
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 1039,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min10": {
+            "Liberal": {
+              "cross": 0,
+              "eligible": 6,
+              "pairs": 0,
+              "threads": 0
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 877,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min5": {
+            "Liberal": {
+              "cross": 8,
+              "eligible": 16,
+              "pairs": 3,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 1091,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min6": {
+            "Liberal": {
+              "cross": 2,
+              "eligible": 10,
+              "pairs": 2,
+              "threads": 2
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 1030,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min10": {
+            "Liberal": {
+              "cross": 0,
+              "eligible": 6,
+              "pairs": 0,
+              "threads": 0
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 868,
+              "pairs": 0,
+              "threads": 0
+            }
+          }
+        },
+        "capitol": {
+          "thr70_min5": {
+            "Liberal": {
+              "cross": 11,
+              "eligible": 73,
+              "pairs": 10,
+              "threads": 8
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 2356,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr70_min6": {
+            "Liberal": {
+              "cross": 10,
+              "eligible": 65,
+              "pairs": 9,
+              "threads": 7
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 2301,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr70_min10": {
+            "Liberal": {
+              "cross": 7,
+              "eligible": 40,
+              "pairs": 6,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 2128,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min5": {
+            "Liberal": {
+              "cross": 10,
+              "eligible": 72,
+              "pairs": 9,
+              "threads": 7
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 2356,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min6": {
+            "Liberal": {
+              "cross": 9,
+              "eligible": 64,
+              "pairs": 8,
+              "threads": 6
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 2301,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min10": {
+            "Liberal": {
+              "cross": 6,
+              "eligible": 39,
+              "pairs": 5,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 2128,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min5": {
+            "Liberal": {
+              "cross": 5,
+              "eligible": 64,
+              "pairs": 4,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 2356,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min6": {
+            "Liberal": {
+              "cross": 5,
+              "eligible": 58,
+              "pairs": 4,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 2301,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min10": {
+            "Liberal": {
+              "cross": 2,
+              "eligible": 35,
+              "pairs": 1,
+              "threads": 1
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 2128,
+              "pairs": 0,
+              "threads": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "scale": "32",
+      "label": "每日 32 帖",
+      "funnel": {
+        "sampled_shares": 1062,
+        "matched_threads": 1062,
+        "conservative_threads": 928,
+        "liberal_threads": 134,
+        "valid_comments": 18924,
+        "unique_authors": 6020,
+        "direct_replies": 9750,
+        "classified_replies_80_5": 6375,
+        "cross_replies_80_5": 22
+      },
+      "finding1_nov3": {
+        "nov3_comments": 535,
+        "nov3_authors": 337,
+        "top_post_comments": 110,
+        "top_post_share_pct": 20.6,
+        "nov3_comments_after": 425,
+        "nov3_authors_after": 282,
+        "peak_comment_offset_before": -3,
+        "peak_author_offset_before": -3,
+        "peak_comment_offset_after": -3,
+        "peak_author_offset_after": -3,
+        "peak_comment_after_value": 1270,
+        "peak_author_after_value": 779,
+        "author_peak_shifts_after_exclude": false
+      },
+      "finding2_term_vs_election": {
+        "capitol_t2_conservative_threads": 105,
+        "capitol_t2_conservative_comments": 2457,
+        "has_mcconnell_post": true,
+        "mcconnell_term_share_pct": 71.2,
+        "term_hits": 66,
+        "term_rates_before": {
+          "comment": 26.9,
+          "author": 38.2,
+          "thread": 14.6
+        },
+        "election_rates_before": {
+          "comment": 58.6,
+          "author": 55.5,
+          "thread": 58.0
+        },
+        "term_rates_after_mcconnell": {
+          "comment": 9.1,
+          "author": 10.2,
+          "thread": 13.6
+        },
+        "election_rates_after_mcconnell": {
+          "comment": 60.6,
+          "author": 56.4,
+          "thread": 58.1
+        },
+        "reversal_on_exclude": false
+      },
+      "sentiment_vader": {
+        "election": {
+          "Liberal": {
+            "n": 294,
+            "negative_pct": 36.1,
+            "neutral_pct": 23.1,
+            "positive_pct": 40.8
+          },
+          "Conservative": {
+            "n": 8044,
+            "negative_pct": 35.9,
+            "neutral_pct": 24.3,
+            "positive_pct": 39.8
+          }
+        },
+        "capitol": {
+          "Liberal": {
+            "n": 1389,
+            "negative_pct": 39.2,
+            "neutral_pct": 23.3,
+            "positive_pct": 37.5
+          },
+          "Conservative": {
+            "n": 9197,
+            "negative_pct": 38.7,
+            "neutral_pct": 22.4,
+            "positive_pct": 38.9
+          }
+        }
+      },
+      "finding4_cross": {
+        "election": {
+          "thr70_min5": {
+            "Liberal": {
+              "cross": 10,
+              "eligible": 19,
+              "pairs": 5,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 3,
+              "eligible": 2198,
+              "pairs": 1,
+              "threads": 1
+            }
+          },
+          "thr70_min6": {
+            "Liberal": {
+              "cross": 4,
+              "eligible": 13,
+              "pairs": 4,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 3,
+              "eligible": 2084,
+              "pairs": 1,
+              "threads": 1
+            }
+          },
+          "thr70_min10": {
+            "Liberal": {
+              "cross": 1,
+              "eligible": 7,
+              "pairs": 1,
+              "threads": 1
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 1747,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min5": {
+            "Liberal": {
+              "cross": 9,
+              "eligible": 18,
+              "pairs": 4,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 3,
+              "eligible": 2191,
+              "pairs": 1,
+              "threads": 1
+            }
+          },
+          "thr80_min6": {
+            "Liberal": {
+              "cross": 3,
+              "eligible": 12,
+              "pairs": 3,
+              "threads": 2
+            },
+            "Conservative": {
+              "cross": 3,
+              "eligible": 2081,
+              "pairs": 1,
+              "threads": 1
+            }
+          },
+          "thr80_min10": {
+            "Liberal": {
+              "cross": 0,
+              "eligible": 6,
+              "pairs": 0,
+              "threads": 0
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 1744,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min5": {
+            "Liberal": {
+              "cross": 8,
+              "eligible": 16,
+              "pairs": 3,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 2187,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min6": {
+            "Liberal": {
+              "cross": 2,
+              "eligible": 10,
+              "pairs": 2,
+              "threads": 2
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 2078,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min10": {
+            "Liberal": {
+              "cross": 0,
+              "eligible": 6,
+              "pairs": 0,
+              "threads": 0
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 1744,
+              "pairs": 0,
+              "threads": 0
+            }
+          }
+        },
+        "capitol": {
+          "thr70_min5": {
+            "Liberal": {
+              "cross": 11,
+              "eligible": 73,
+              "pairs": 10,
+              "threads": 8
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 4096,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr70_min6": {
+            "Liberal": {
+              "cross": 10,
+              "eligible": 65,
+              "pairs": 9,
+              "threads": 7
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 4022,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr70_min10": {
+            "Liberal": {
+              "cross": 7,
+              "eligible": 40,
+              "pairs": 6,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 3768,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min5": {
+            "Liberal": {
+              "cross": 10,
+              "eligible": 72,
+              "pairs": 9,
+              "threads": 7
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 4094,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min6": {
+            "Liberal": {
+              "cross": 9,
+              "eligible": 64,
+              "pairs": 8,
+              "threads": 6
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 4020,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min10": {
+            "Liberal": {
+              "cross": 6,
+              "eligible": 39,
+              "pairs": 5,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 3768,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min5": {
+            "Liberal": {
+              "cross": 5,
+              "eligible": 64,
+              "pairs": 4,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 4094,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min6": {
+            "Liberal": {
+              "cross": 5,
+              "eligible": 58,
+              "pairs": 4,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 4020,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min10": {
+            "Liberal": {
+              "cross": 2,
+              "eligible": 35,
+              "pairs": 1,
+              "threads": 1
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 3768,
+              "pairs": 0,
+              "threads": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "scale": "full",
+      "label": "全量匹配",
+      "funnel": {
+        "sampled_shares": 4099,
+        "matched_threads": 4099,
+        "conservative_threads": 3965,
+        "liberal_threads": 134,
+        "valid_comments": 79391,
+        "unique_authors": 15915,
+        "direct_replies": 42300,
+        "classified_replies_80_5": 26453,
+        "cross_replies_80_5": 24
+      },
+      "finding1_nov3": {
+        "nov3_comments": 2815,
+        "nov3_authors": 1406,
+        "top_post_comments": 422,
+        "top_post_share_pct": 15.0,
+        "nov3_comments_after": 2393,
+        "nov3_authors_after": 1242,
+        "peak_comment_offset_before": -5,
+        "peak_author_offset_before": -5,
+        "peak_comment_offset_after": -5,
+        "peak_author_offset_after": -5,
+        "peak_comment_after_value": 5828,
+        "peak_author_after_value": 3012,
+        "author_peak_shifts_after_exclude": false
+      },
+      "finding2_term_vs_election": {
+        "capitol_t2_conservative_threads": 466,
+        "capitol_t2_conservative_comments": 10851,
+        "has_mcconnell_post": true,
+        "mcconnell_term_share_pct": 31.1,
+        "term_hits": 151,
+        "term_rates_before": {
+          "comment": 13.9,
+          "author": 17.8,
+          "thread": 9.4
+        },
+        "election_rates_before": {
+          "comment": 50.0,
+          "author": 42.8,
+          "thread": 42.4
+        },
+        "term_rates_after_mcconnell": {
+          "comment": 9.9,
+          "author": 9.7,
+          "thread": 9.2
+        },
+        "election_rates_after_mcconnell": {
+          "comment": 50.1,
+          "author": 43.0,
+          "thread": 42.3
+        },
+        "reversal_on_exclude": false
+      },
+      "sentiment_vader": {
+        "election": {
+          "Liberal": {
+            "n": 294,
+            "negative_pct": 36.1,
+            "neutral_pct": 23.1,
+            "positive_pct": 40.8
+          },
+          "Conservative": {
+            "n": 41401,
+            "negative_pct": 35.1,
+            "neutral_pct": 23.7,
+            "positive_pct": 41.2
+          }
+        },
+        "capitol": {
+          "Liberal": {
+            "n": 1389,
+            "negative_pct": 39.2,
+            "neutral_pct": 23.3,
+            "positive_pct": 37.5
+          },
+          "Conservative": {
+            "n": 36307,
+            "negative_pct": 39.5,
+            "neutral_pct": 23.2,
+            "positive_pct": 37.3
+          }
+        }
+      },
+      "finding4_cross": {
+        "election": {
+          "thr70_min5": {
+            "Liberal": {
+              "cross": 10,
+              "eligible": 19,
+              "pairs": 5,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 5,
+              "eligible": 10917,
+              "pairs": 2,
+              "threads": 2
+            }
+          },
+          "thr70_min6": {
+            "Liberal": {
+              "cross": 4,
+              "eligible": 13,
+              "pairs": 4,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 5,
+              "eligible": 10364,
+              "pairs": 2,
+              "threads": 2
+            }
+          },
+          "thr70_min10": {
+            "Liberal": {
+              "cross": 1,
+              "eligible": 7,
+              "pairs": 1,
+              "threads": 1
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 8832,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min5": {
+            "Liberal": {
+              "cross": 9,
+              "eligible": 18,
+              "pairs": 4,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 5,
+              "eligible": 10898,
+              "pairs": 2,
+              "threads": 2
+            }
+          },
+          "thr80_min6": {
+            "Liberal": {
+              "cross": 3,
+              "eligible": 12,
+              "pairs": 3,
+              "threads": 2
+            },
+            "Conservative": {
+              "cross": 5,
+              "eligible": 10350,
+              "pairs": 2,
+              "threads": 2
+            }
+          },
+          "thr80_min10": {
+            "Liberal": {
+              "cross": 0,
+              "eligible": 6,
+              "pairs": 0,
+              "threads": 0
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 8820,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min5": {
+            "Liberal": {
+              "cross": 8,
+              "eligible": 16,
+              "pairs": 3,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 2,
+              "eligible": 10826,
+              "pairs": 1,
+              "threads": 1
+            }
+          },
+          "thr90_min6": {
+            "Liberal": {
+              "cross": 2,
+              "eligible": 10,
+              "pairs": 2,
+              "threads": 2
+            },
+            "Conservative": {
+              "cross": 2,
+              "eligible": 10285,
+              "pairs": 1,
+              "threads": 1
+            }
+          },
+          "thr90_min10": {
+            "Liberal": {
+              "cross": 0,
+              "eligible": 6,
+              "pairs": 0,
+              "threads": 0
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 8767,
+              "pairs": 0,
+              "threads": 0
+            }
+          }
+        },
+        "capitol": {
+          "thr70_min5": {
+            "Liberal": {
+              "cross": 11,
+              "eligible": 73,
+              "pairs": 10,
+              "threads": 8
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 15468,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr70_min6": {
+            "Liberal": {
+              "cross": 10,
+              "eligible": 65,
+              "pairs": 9,
+              "threads": 7
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 15142,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr70_min10": {
+            "Liberal": {
+              "cross": 7,
+              "eligible": 40,
+              "pairs": 6,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 14195,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min5": {
+            "Liberal": {
+              "cross": 10,
+              "eligible": 72,
+              "pairs": 9,
+              "threads": 7
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 15465,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min6": {
+            "Liberal": {
+              "cross": 9,
+              "eligible": 64,
+              "pairs": 8,
+              "threads": 6
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 15139,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr80_min10": {
+            "Liberal": {
+              "cross": 6,
+              "eligible": 39,
+              "pairs": 5,
+              "threads": 3
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 14194,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min5": {
+            "Liberal": {
+              "cross": 5,
+              "eligible": 64,
+              "pairs": 4,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 15461,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min6": {
+            "Liberal": {
+              "cross": 5,
+              "eligible": 58,
+              "pairs": 4,
+              "threads": 4
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 15135,
+              "pairs": 0,
+              "threads": 0
+            }
+          },
+          "thr90_min10": {
+            "Liberal": {
+              "cross": 2,
+              "eligible": 35,
+              "pairs": 1,
+              "threads": 1
+            },
+            "Conservative": {
+              "cross": 0,
+              "eligible": 14193,
+              "pairs": 0,
+              "threads": 0
+            }
+          }
+        }
+      }
+    }
+  ]
+}

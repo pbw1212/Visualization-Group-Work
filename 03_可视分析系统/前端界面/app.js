@@ -1944,7 +1944,7 @@ function renderNetwork() {
   text("cross-filter", state.direction === "cross" ? "全部方向" : "只看跨派");
   const fn = n.funnel?.total;
   text("network-coverage", n.eligible
-    ? `双方均可分组的回复共 ${fmt(n.eligible)} 条（抽查 ${fmt(n.sampled)}/${fmt(n.all)}`
+    ? `双方均可分组的回复共 ${fmt(n.eligible)} 条（已查询历史 ${fmt(n.sampled)}/${fmt(n.all)}`
       + (fn ? `；因历史 <${state.min_history} 条剔除 ${fmt(fn.insufficient)} 条，混合立场 ${fmt(fn.mixed)} 条` : "") + "）"
     : "没有双方均可分组的直接回复");
   text("ranking-title", state.direction && state.direction !== "cross" ? "所选方向互动关系图" : "跨派互动关系图");
@@ -2075,7 +2075,7 @@ function renderStanceDist() {
     });
     const shareTxt = (u.c_share * 100).toFixed(1) + "%";
     dot.addEventListener("pointermove", ev => tooltip(ev,
-      `${u.id}（${grpCn[u.group]}）${u.in_cross ? " · 含跨派回复" : ""}\n事件前 60 天：自由 ${u.l} / 保守 ${u.c}（共 ${u.total} 条，保守占比 ${shareTxt}）\n当前范围内涉及抽样回复 ${u.replies} 条${(u.group === "Liberal" || u.group === "Conservative") ? "\n点击筛选该用户" : ""}`
+      `${u.id}（${grpCn[u.group]}）${u.in_cross ? " · 含跨派回复" : ""}\n事件前 60 天：自由 ${u.l} / 保守 ${u.c}（共 ${u.total} 条，保守占比 ${shareTxt}）\n当前范围内涉及直接回复 ${u.replies} 条${(u.group === "Liberal" || u.group === "Conservative") ? "\n点击筛选该用户" : ""}`
     ));
     dot.addEventListener("pointerleave", hideTip);
     if (u.group === "Liberal" || u.group === "Conservative") {
@@ -2129,11 +2129,14 @@ function renderMediaHero() {
   text("media-perm-note", permTxt);
 
   const pairedN = mr?.stats?.paired_comment_urls || 0;
+  const pairedComments = mr?.stats?.paired_comments_total || 0;
   const uStrip = byId("shared-url-strip");
   const uText = fullWindow && pairedN > 0
-    ? `若进一步要求新闻链接完全相同，两个社区共有 ${fmt(st.exact_shared_urls)} 个规范化链接，其中 ${pairedN} 条报道在两社区均有匹配到的样本评论。`
-    : `若进一步要求新闻链接完全相同，当前范围共有 ${fmt(st.exact_shared_urls)} 个规范化链接。分享来自同一家媒体和分享同一篇报道是两个不同问题。`;
-  const uBtn = element("button", "editorial-link callout-action", pairedN > 0 && fullWindow ? "查看共有链接与配对评论 →" : "查看共有链接 →");
+    ? `若进一步要求新闻链接完全相同，两个社区共有 ${fmt(st.exact_shared_urls)} 个规范化链接；回查完整归档后，其中 ${pairedN} 条报道在两社区均有评论（合计 ${fmt(pairedComments)} 条），可同篇对比情绪与用词。`
+    : fullWindow
+      ? `若进一步要求新闻链接完全相同，两个社区共有 ${fmt(st.exact_shared_urls)} 个规范化链接；两社区帖子均已匹配，但暂无双边都有评论的配对报道。`
+      : `若进一步要求新闻链接完全相同，当前范围共有 ${fmt(st.exact_shared_urls)} 个规范化链接。分享来自同一家媒体和分享同一篇报道是两个不同问题。`;
+  const uBtn = element("button", "editorial-link callout-action", pairedN > 0 && fullWindow ? "查看配对报道与情绪 →" : "查看共有链接 →");
   uBtn.type = "button";
   uBtn.onclick = () => showSharedUrls();
   uStrip.replaceChildren(element("span", "callout-tag", "同一条新闻"), element("span", "callout-body", uText), uBtn);
@@ -2611,6 +2614,7 @@ function render() {
     renderPeakShift();
     renderTopics();
     renderExamples();
+    renderSamplingSensitivity();
   } else {
     renderTopics();
   }
@@ -2662,21 +2666,118 @@ function showToneDisagreements() {
   openDrawer("SENTIMENT AUDIT CASES", "模型与人工复核不一致原句", nodes);
 }
 
+function renderSamplingSensitivity() {
+  const sec = byId("sensitivity-section");
+  const wrap = byId("sensitivity-table-wrap");
+  const noteEl = byId("sensitivity-note");
+  const ss = meta?.sampling_sensitivity;
+  if (!sec || !wrap || !ss?.scales?.length) {
+    if (sec) sec.hidden = true;
+    return;
+  }
+  sec.hidden = false;
+  const tbl = element("table", "sens-table");
+  const thead = element("thead"), hr = element("tr");
+  ["抽样规模", "匹配帖", "有效评论", "11/3 最热帖占比", "11/3 移除后人数峰", "term / election（评论）", "麦康奈尔 term 占比", "跨组：自由派", "跨组：保守派"].forEach((h, i) => {
+    hr.append(element("th", i >= 1 ? "num" : "", h));
+  });
+  thead.append(hr);
+  tbl.append(thead);
+  const tbody = element("tbody");
+  ss.scales.forEach(s => {
+    const tr = element("tr", s.scale === "8" ? "current-scale" : (s.scale === "full" ? "full-scale" : ""));
+    const f = s.funnel;
+    const f1 = s.finding1_nov3;
+    const f2 = s.finding2_term_vs_election;
+    const elL = s.finding4_cross.election.thr80_min5.Liberal;
+    const elC = s.finding4_cross.election.thr80_min5.Conservative;
+    const caL = s.finding4_cross.capitol.thr80_min5.Liberal;
+    const caC = s.finding4_cross.capitol.thr80_min5.Conservative;
+    const peakTxt = (() => {
+      const d = new Date("2020-11-03T12:00:00Z");
+      d.setUTCDate(d.getUTCDate() + f1.peak_author_offset_after);
+      return `${d.getUTCMonth() + 1}/${d.getUTCDate()}${f1.author_peak_shifts_after_exclude ? "（转移）" : ""}`;
+    })();
+    const cells = [
+      s.scale === "8" ? `${s.label}（归档复算）` : s.label,
+      fmt(f.matched_threads),
+      fmt(f.valid_comments),
+      `${f1.top_post_share_pct.toFixed(1)}%`,
+      peakTxt,
+      `${f2.term_rates_before.comment.toFixed(1)} / ${f2.election_rates_before.comment.toFixed(1)}${f2.reversal_on_exclude ? "（反转）" : ""}`,
+      `${f2.mcconnell_term_share_pct.toFixed(1)}%`,
+      `${elL.cross}/${elL.eligible} · ${caL.cross}/${caL.eligible}`,
+      `${elC.cross}/${fmt(elC.eligible)} · ${caC.cross}/${fmt(caC.eligible)}`,
+    ];
+    cells.forEach((val, i) => tr.append(element("td", i >= 1 ? "num" : "", val)));
+    tbody.append(tr);
+  });
+  tbl.append(tbody);
+  wrap.replaceChildren(tbl);
+  noteEl.textContent = "说明：各规模均以固定种子 42 独立分层抽样（非嵌套抽样，故每日 32 帖未抽中投票日 422 条爆款帖）；公开归档复算 8 帖与主样本相差 ≤2 条评论 / ≤3 条可分组回复。跨组列格式为“大选 · 国会”（阈值 ≥80%、历史 ≥5 条）；全量 4,099 帖下保守派跨组回复在历史 ≥10 条时均为 0。";
+}
+
 function showSharedUrls() {
   const mr = meta?.media_robustness?.events?.[state.event];
   const list = mr?.shared_urls || [];
-  const nodes = [element("p", "", `${data.event.name}窗口内，按规范化新闻链接匹配，两社区共有 ${list.length} 条完全相同的报道链接；其中 ${mr?.stats?.paired_comment_urls || 0} 条在两社区均匹配到了样本评论。`)];
+  const pairedN = mr?.stats?.paired_comment_urls || 0;
+  const pairedTot = mr?.stats?.paired_comments_total || 0;
+  const nodes = [element("p", "", `${data.event.name}窗口内，按规范化新闻链接匹配，两社区共有 ${list.length} 条完全相同的报道链接；回查完整归档后，其中 ${pairedN} 条在两社区均有评论（合计 ${fmt(pairedTot)} 条）。以下优先展示双边均有评论的配对报道。`)];
+  const mkSentRow = (modelLabel, obj) => {
+    const row = element("div", "paired-sent-row");
+    row.append(element("span", "ps-label", modelLabel));
+    const bar = element("span", "ps-bar");
+    if (obj && obj.n > 0) {
+      [["neg", obj.negative_pct], ["neu", obj.neutral_pct], ["pos", obj.positive_pct]].forEach(([cls, pctVal]) => {
+        if (pctVal > 0) {
+          const seg = element("i", "ps-seg " + cls);
+          seg.style.width = pctVal + "%";
+          bar.append(seg);
+        }
+      });
+      row.append(bar, element("span", "ps-val", `负${obj.negative_pct.toFixed(0)}% 中${obj.neutral_pct.toFixed(0)}% 正${obj.positive_pct.toFixed(0)}%`));
+    } else {
+      row.append(element("span", "ps-val", "—"));
+    }
+    return row;
+  };
   list.forEach(item => {
-    const box = element("div", "detail-quote");
+    const box = element("div", "detail-quote" + (item.has_paired_comments ? " paired-hit" : ""));
     box.append(
       element("small", "", `${item.domain} · ${topicName(item.topic)} · 自由 ${item.l_shares} 分享 / ${item.l_comments} 评论 · 保守 ${item.c_shares} 分享 / ${item.c_comments} 评论${item.has_paired_comments ? "（双边有配对评论）" : ""}`),
       element("p", "", item.title)
     );
+    if (item.has_paired_comments && item.sentiment) {
+      const sGrid = element("div", "paired-sent-grid");
+      SIDES.forEach(s => {
+        const col = element("div", "paired-sent-col " + s.toLowerCase());
+        const st = item.sentiment[s];
+        col.append(
+          element("strong", "", `${SIDE_CN[s]}（${st?.vader?.n || 0} 条）`),
+          mkSentRow("VADER", st?.vader),
+          mkSentRow("RoBERTa", st?.roberta)
+        );
+        sGrid.append(col);
+      });
+      box.append(sGrid);
+    }
+    if (item.has_paired_comments && item.top_words && (item.top_words.Liberal?.length || item.top_words.Conservative?.length)) {
+      const wRow = element("div", "paired-words-row");
+      [["Liberal", "自由派特征词"], ["Conservative", "保守派特征词"]].forEach(([s, lbl]) => {
+        const ws = (item.top_words[s] || []).map(w => `${w.word} (${w.l}/${w.c})`).join("、");
+        if (ws) {
+          const sp = element("small", s.toLowerCase(), `${lbl}：${ws}`);
+          wRow.append(sp);
+        }
+      });
+      box.append(wRow);
+    }
     if (item.has_paired_comments && item.sample_comments) {
       SIDES.forEach(s => {
         const sc = item.sample_comments[s] || [];
         sc.forEach(cm => {
-          const p = element("small", "", `［${SIDE_CN[s]} ${cm.date}］ ${cm.text}`);
+          const tag = cm.roberta_class ? ` · VADER ${EMOTION_CN[cm.sentiment_class]} / RoBERTa ${EMOTION_CN[cm.roberta_class]}` : "";
+          const p = element("small", "", `［${SIDE_CN[s]} ${cm.date}${tag}］ ${cm.text}`);
           p.style.color = s === "Liberal" ? BLUE : RED;
           box.append(p);
         });
@@ -2728,10 +2829,10 @@ function showMethodology() {
     element("h3", "", "3. 情感模型对照与误差说明"),
     element("p", "", vText + " 加权指标按 event × community × vader_class 12 层逆概率还原，供相对比较参考。"),
     element("h3", "", "4. 直接回复与用户分组"),
-    element("p", "", "自由派社区的直接回复全部查询，保守派社区约抽取 24%。按观察窗口开始前 60 天在两个社区的发言分组，支持调整最低历史发言占比（70%/80%/90%）与最低历史条数（3/5/6/10/20 条）。"),
-    element("h3", "", "5. 排除帖子与零假设对照"),
-    element("p", "", "排除一篇帖子后，所有日期都会扣除该帖下的评论和回复；新闻分享总量不变。媒体来源重合度采用 3,000 次等量抽样与日内置换作为随机基线。"),
-    element("p", "", "原始资料来源：Reddit Ideology Database v2（Ravi & Vela, 2023）与 Arctic Shift 历史档案。")
+    element("p", "", "主样本两个社区的全部 3,032 条直接回复均已完成事件前 60 天两社区发言历史查询（100% 普查，无回复抽样；原 1,383 条沿用 Arctic Shift 实时接口缓存，其余 1,649 条由 open-index/arctic 公开归档镜像补全，重合部分计数精确一致率 100.0%）。支持调整最低历史发言占比（70%/80%/90%）与最低历史条数（3/5/6/10/20 条）。"),
+    element("h3", "", "5. 排除帖子、抽样规模敏感性与零假设对照"),
+    element("p", "", "排除一篇帖子后，所有日期都会扣除该帖下的评论和回复；新闻分享总量不变。保守派抽样规模敏感性对照基于同一公开归档对比每日 8 / 16 / 32 帖及全量 4,099 帖（79,391 条评论、42,300 条直接回复）。媒体来源重合度采用 3,000 次等量抽样与日内置换作为随机基线。"),
+    element("p", "", "原始资料来源：Reddit Ideology Database v2（Ravi & Vela, 2023）、Arctic Shift、open-index/arctic 与 Binxk/pushshift-reddit 公开历史归档。")
   ]);
 }
 
@@ -2828,7 +2929,10 @@ function showNetwork() {
   nodes.push(element("p", "", `当前范围双方均可分组的直接回复共 ${n.eligible} 条，其中跨派回复 ${n.cross} 条（${pct(n.cross, n.eligible)}）。按同帖内有向用户对去重后为 ${n.unique_cross_directions}/${n.unique_directions}；按帖子分别统计，跨组用户对共 ${n.unique_cross_pairs} 对。`));
   if (n.funnel?.total) {
     const f = n.funnel.total;
-    nodes.push(element("p", "", `样本漏斗：全部直接回复 ${fmt(f.all)} 条 → 抽取查询历史 ${fmt(f.sampled)} 条（未抽样 ${fmt(f.unsampled)} 条）→ 历史不足 <${state.min_history} 条剔除 ${fmt(f.insufficient)} 条、混合立场 ${fmt(f.mixed)} 条 → 最终双方可分组 ${fmt(f.eligible)} 条。`));
+    const sampleStep = f.unsampled > 0
+      ? `→ 查询历史 ${fmt(f.sampled)} 条（未查询 ${fmt(f.unsampled)} 条）`
+      : `→ 已全量查询历史 ${fmt(f.sampled)} 条（100% 普查）`;
+    nodes.push(element("p", "", `样本漏斗：全部直接回复 ${fmt(f.all)} 条 ${sampleStep} → 历史不足 <${state.min_history} 条剔除 ${fmt(f.insufficient)} 条、混合立场 ${fmt(f.mixed)} 条 → 最终双方可分组 ${fmt(f.eligible)} 条。`));
   }
   const dirs = element("div", "dialog-actions");
   ["cross", ...SIDES.flatMap(a => SIDES.map(b => a + ">" + b))].forEach(d => {

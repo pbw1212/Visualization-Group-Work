@@ -166,8 +166,8 @@ def check_network(event, lo, hi, topic, threshold, location, exclude, token, sen
 
 cases = 0
 for event in meta["events"]:
-    expected = {"election": {"Liberal": (9, 18), "Conservative": (0, 122)},
-                "capitol": {"Liberal": (10, 72), "Conservative": (0, 234)}}[event]
+    expected = {"election": {"Liberal": (9, 18), "Conservative": (0, 512)},
+                "capitol": {"Liberal": (10, 72), "Conservative": (0, 953)}}[event]
     default = query(event=event, lo=-7, hi=7)
     for side in SIDES:
         info = default["network"]["communities"][side]
@@ -342,7 +342,7 @@ with sync_playwright() as p:
         # Reply analysis via key-finding jump, interactive SVG network node (including receive-only!).
         page.locator('[data-finding="dyad"]').click(); wait(page, panel="replies", lo="-7", hi="7")
         assert "9 / 18" in page.locator("#network-communities").inner_text()
-        assert "0 / 122" in page.locator("#network-communities").inner_text()
+        assert "0 / 512" in page.locator("#network-communities").inner_text()
         assert "3 次 →" in page.locator("#pair-preview").inner_text()
         assert page.locator("#reply-network-graph .net-node").count() >= 2
         # Confirm reply_terms has no 'does' or 'ag' noise.
@@ -356,7 +356,7 @@ with sync_playwright() as p:
         page.locator("#close-drawer").click()
 
         page.locator("#cross-filter").click(); wait(page, direction="cross")
-        assert "140 条" in page.locator("#network-coverage").inner_text()
+        assert "530 条" in page.locator("#network-coverage").inner_text()
         # Click receive-only node and verify view does NOT go empty.
         page.locator(f'#reply-network-graph .net-node[data-uid="{recv_only}"]').click()
         wait(page, user=recv_only)
@@ -366,7 +366,7 @@ with sync_playwright() as p:
         page.locator("#clear-author").click(); wait(page, user="")
 
         page.locator("#reply-matrix .matrix-cell").nth(1).click(); wait(page, direction="Liberal>Conservative")
-        assert "140 条" in page.locator("#network-coverage").inner_text()
+        assert "530 条" in page.locator("#network-coverage").inner_text()
         page.locator('#network-communities [data-location="Liberal"]').click(); wait(page, location="Liberal", side="Liberal")
         assert "18 条" in page.locator("#network-coverage").inner_text()
         page.locator("#threshold").select_option("0.9"); wait(page, threshold="0.9")
@@ -428,8 +428,8 @@ report = {
         "rate_before": round(before["text_analysis"]["pinned"]["rates"][1], 1),
         "rate_after": round(after["text_analysis"]["pinned"]["rates"][1], 1),
     },
-    "election_cross": {"Liberal": "9/18", "Conservative": "0/122", "top_pair_replies": 6},
-    "capitol_cross": {"Liberal": "10/72", "Conservative": "0/234"},
+    "election_cross": {"Liberal": "9/18", "Conservative": "0/512", "top_pair_replies": 6},
+    "capitol_cross": {"Liberal": "10/72", "Conservative": "0/953"},
     "receive_only_node_verified": recv_only,
     "small_denominator": {"topic": 9, "before": "3/3", "after": "0/0", "thread": small_thread},
 }

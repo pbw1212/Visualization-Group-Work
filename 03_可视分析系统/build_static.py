@@ -52,6 +52,8 @@ def build_bundle(out_dir: Path, hf_readme: bool = False) -> None:
     topic_audit = json.loads(topic_audit_path.read_text(encoding="utf-8")) if topic_audit_path.exists() else None
     media_rob_path = DATA / "media_robustness.json"
     media_robustness = json.loads(media_rob_path.read_text(encoding="utf-8")) if media_rob_path.exists() else None
+    sampling_sens_path = DATA / "sampling_sensitivity.json"
+    sampling_sensitivity = json.loads(sampling_sens_path.read_text(encoding="utf-8")) if sampling_sens_path.exists() else None
     topic_proj = json.loads((DATA / "topic_projection.json").read_text(encoding="utf-8"))
     topic_space_meta = {
         "method": topic_proj["method"],
@@ -71,6 +73,7 @@ def build_bundle(out_dir: Path, hf_readme: bool = False) -> None:
             "topic_audit": topic_audit,
             "topic_space": topic_space_meta,
             "media_robustness": media_robustness,
+            "sampling_sensitivity": sampling_sensitivity,
         },
         "topic_projection": {
             **topic_space_meta,

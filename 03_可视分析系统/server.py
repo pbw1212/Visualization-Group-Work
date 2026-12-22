@@ -77,6 +77,8 @@ sentiment_cmp_path = DATA / "sentiment_model_comparison.json"
 SENTIMENT_COMPARISON = json.loads(sentiment_cmp_path.read_text(encoding="utf-8")) if sentiment_cmp_path.exists() else None
 media_rob_path = DATA / "media_robustness.json"
 MEDIA_ROBUSTNESS = json.loads(media_rob_path.read_text(encoding="utf-8")) if media_rob_path.exists() else None
+sampling_sens_path = DATA / "sampling_sensitivity.json"
+SAMPLING_SENSITIVITY = json.loads(sampling_sens_path.read_text(encoding="utf-8")) if sampling_sens_path.exists() else None
 PHASE_ROBUSTNESS = phase_robustness(SHARES)
 
 app = FastAPI(title="The Reddit Review")
@@ -163,6 +165,7 @@ def meta():
         "topic_audit": TOPIC_AUDIT,
         "topic_space": TOPIC_SPACE_META,
         "media_robustness": MEDIA_ROBUSTNESS,
+        "sampling_sensitivity": SAMPLING_SENSITIVITY,
     }
 
 

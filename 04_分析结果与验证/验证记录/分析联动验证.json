@@ -29,12 +29,12 @@
   },
   "election_cross": {
     "Liberal": "9/18",
-    "Conservative": "0/122",
+    "Conservative": "0/512",
     "top_pair_replies": 6
   },
   "capitol_cross": {
     "Liberal": "10/72",
-    "Conservative": "0/234"
+    "Conservative": "0/953"
   },
   "receive_only_node_verified": "U-053e8d9287",
   "small_denominator": {

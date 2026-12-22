@@ -23,7 +23,8 @@
           "p97_5": 0.09713
         },
         "exact_shared_urls": 8,
-        "paired_comment_urls": 0
+        "paired_comment_urls": 0,
+        "paired_comments_total": 0
       },
       "shared_urls": [
         {
@@ -33,9 +34,12 @@
           "l_shares": 1,
           "c_shares": 1,
           "l_comments": 0,
-          "c_comments": 0,
-          "title": "The Issues of the Day are Ours If you watched any of last week’s Republican National Convention, one thing stuck out, an…",
+          "c_comments": 44,
+          "source": "archive_paired",
+          "title": "Will a Trump win in November create a Trump dynasty with his children running for president in 2024?",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         },
         {
@@ -45,9 +49,12 @@
           "l_shares": 1,
           "c_shares": 1,
           "l_comments": 0,
-          "c_comments": 0,
-          "title": "The Issues of the Day are Ours The former “Baywatch” star and friend of Julian Assange, Pamela Anderson, took to “Mornin…",
+          "c_comments": 16,
+          "source": "archive_paired",
+          "title": "Pamela Anderson pleads for President Trump to Pardon Julian Assange",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         },
         {
@@ -57,9 +64,12 @@
           "l_shares": 1,
           "c_shares": 1,
           "l_comments": 0,
-          "c_comments": 0,
-          "title": "One day soon, the most visible phase of this nightmare will end. The current occupants of the White House will leave, an…",
+          "c_comments": 15,
+          "source": "archive_paired",
+          "title": "Remember What They Did",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         },
         {
@@ -69,9 +79,12 @@
           "l_shares": 1,
           "c_shares": 1,
           "l_comments": 0,
-          "c_comments": 0,
-          "title": "34% within the first two years. We hold these truths to be self-evident. Whether you agree with his policies or morals, …",
+          "c_comments": 1,
+          "source": "archive_paired",
+          "title": "Trump is the greatest Inspirer-In-Chief of our time",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         },
         {
@@ -82,8 +95,11 @@
           "c_shares": 1,
           "l_comments": 0,
           "c_comments": 0,
+          "source": "main_sample",
           "title": "Americans now deserve more than indignant dismissals from Joe Biden's campaign about the Biden family's business affairs…",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         },
         {
@@ -94,8 +110,11 @@
           "c_shares": 1,
           "l_comments": 0,
           "c_comments": 0,
+          "source": "main_sample",
           "title": "Miles Parks Attorney for the president Rudy Giuliani speaks to the media at a press conference held in the back parking …",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         },
         {
@@ -106,8 +125,11 @@
           "c_shares": 1,
           "l_comments": 0,
           "c_comments": 0,
+          "source": "main_sample",
           "title": "'s Who Counts? series is made possible by the support of Plus members and readers like you. Update, Nov. 2, 2020, at 3:4…",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         },
         {
@@ -118,8 +140,11 @@
           "c_shares": 1,
           "l_comments": 0,
           "c_comments": 0,
+          "source": "main_sample",
           "title": "SEARCH Dozens of pickup trucks, many with Trump flags, surrounded a Biden campaign bus as it traveled from San Antonio t…",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         }
       ]
@@ -147,9 +172,162 @@
           "p97_5": 0.14258
         },
         "exact_shared_urls": 14,
-        "paired_comment_urls": 2
+        "paired_comment_urls": 5,
+        "paired_comments_total": 217
       },
       "shared_urls": [
+        {
+          "url_key": "//www.theguardian.com/world/2021/jan/12/uighur-xinjiang-re-education-camp-china-gulbahar-haitiwaji",
+          "domain": "theguardian",
+          "topic": 1,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 40,
+          "c_comments": 127,
+          "source": "archive_paired",
+          "title": "'Our souls are dead': how I survived a Chinese 're-education' camp for Uighurs",
+          "has_paired_comments": true,
+          "sentiment": {
+            "Liberal": {
+              "vader": {
+                "n": 40,
+                "negative": 22,
+                "neutral": 3,
+                "positive": 15,
+                "negative_pct": 55.0,
+                "neutral_pct": 7.5,
+                "positive_pct": 37.5
+              },
+              "roberta": {
+                "n": 40,
+                "negative": 30,
+                "neutral": 7,
+                "positive": 3,
+                "negative_pct": 75.0,
+                "neutral_pct": 17.5,
+                "positive_pct": 7.5
+              }
+            },
+            "Conservative": {
+              "vader": {
+                "n": 127,
+                "negative": 52,
+                "neutral": 30,
+                "positive": 45,
+                "negative_pct": 40.9,
+                "neutral_pct": 23.6,
+                "positive_pct": 35.4
+              },
+              "roberta": {
+                "n": 127,
+                "negative": 80,
+                "neutral": 36,
+                "positive": 11,
+                "negative_pct": 63.0,
+                "neutral_pct": 28.3,
+                "positive_pct": 8.7
+              }
+            }
+          },
+          "top_words": {
+            "Liberal": [
+              {
+                "word": "echo",
+                "l": 5,
+                "c": 0
+              },
+              {
+                "word": "chamber",
+                "l": 5,
+                "c": 0
+              },
+              {
+                "word": "story",
+                "l": 4,
+                "c": 1
+              },
+              {
+                "word": "words",
+                "l": 4,
+                "c": 1
+              },
+              {
+                "word": "banned",
+                "l": 4,
+                "c": 1
+              }
+            ],
+            "Conservative": [
+              {
+                "word": "stop",
+                "l": 0,
+                "c": 9
+              },
+              {
+                "word": "money",
+                "l": 0,
+                "c": 8
+              },
+              {
+                "word": "world",
+                "l": 0,
+                "c": 8
+              },
+              {
+                "word": "communist",
+                "l": 0,
+                "c": 8
+              },
+              {
+                "word": "china",
+                "l": 4,
+                "c": 22
+              }
+            ]
+          },
+          "sample_comments": {
+            "Liberal": [
+              {
+                "date": "2021-01-13",
+                "text": "\"I got banned on social media just because I denied the holocaust happened, what is this Nazi germany?\" -Republicans 2021",
+                "sentiment_class": "negative",
+                "roberta_class": "negative"
+              },
+              {
+                "date": "2021-01-12",
+                "text": "Are you denying the existence of these camps and the treatment of Uighurs? Do you think this woman's story is made up?",
+                "sentiment_class": "negative",
+                "roberta_class": "negative"
+              },
+              {
+                "date": "2021-01-12",
+                "text": "Im not sure what this person is trying to defend. This person thinks screaming bomb on a plane should be allowed.",
+                "sentiment_class": "negative",
+                "roberta_class": "negative"
+              }
+            ],
+            "Conservative": [
+              {
+                "date": "2021-01-12",
+                "text": "We have to wait for our representatives to go to war with china and they wont because every last one is a bunch of pussies",
+                "sentiment_class": "negative",
+                "roberta_class": "negative"
+              },
+              {
+                "date": "2021-01-12",
+                "text": "I certainly agree. I would think the capitol mess was a message at the very least. They cannot stop or control the people.",
+                "sentiment_class": "positive",
+                "roberta_class": "negative"
+              },
+              {
+                "date": "2021-01-12",
+                "text": "And universities networking in to spread their communist cancer, and to give an air of legitimacy to laymen and idealogues.",
+                "sentiment_class": "negative",
+                "roberta_class": "negative"
+              }
+            ]
+          }
+        },
         {
           "url_key": "//www.nj.com/coronavirus/2020/12/second-stimulus-check-update-heres-mcconnells-price-for-approving-your-2000-payment.html",
           "domain": "nj",
@@ -158,31 +336,82 @@
           "c_shares": 1,
           "l_comments": 1,
           "c_comments": 20,
+          "source": "archive_paired",
           "title": "Second stimulus check update: Here’s McConnell’s poison-pill price for approving your $2,000 payment",
           "has_paired_comments": true,
+          "sentiment": {
+            "Liberal": {
+              "vader": {
+                "n": 1,
+                "negative": 1,
+                "neutral": 0,
+                "positive": 0,
+                "negative_pct": 100.0,
+                "neutral_pct": 0.0,
+                "positive_pct": 0.0
+              },
+              "roberta": {
+                "n": 1,
+                "negative": 1,
+                "neutral": 0,
+                "positive": 0,
+                "negative_pct": 100.0,
+                "neutral_pct": 0.0,
+                "positive_pct": 0.0
+              }
+            },
+            "Conservative": {
+              "vader": {
+                "n": 20,
+                "negative": 5,
+                "neutral": 4,
+                "positive": 11,
+                "negative_pct": 25.0,
+                "neutral_pct": 20.0,
+                "positive_pct": 55.0
+              },
+              "roberta": {
+                "n": 20,
+                "negative": 13,
+                "neutral": 6,
+                "positive": 1,
+                "negative_pct": 65.0,
+                "neutral_pct": 30.0,
+                "positive_pct": 5.0
+              }
+            }
+          },
+          "top_words": {
+            "Liberal": [],
+            "Conservative": []
+          },
           "sample_comments": {
             "Liberal": [
               {
                 "date": "2021-01-01",
                 "text": "It’s a fake. He knows no Dems would vote for it so it strictly to support his corporate owners and to redirect the blame to a Trump.",
-                "sentiment_class": "negative"
+                "sentiment_class": "negative",
+                "roberta_class": "negative"
               }
             ],
             "Conservative": [
               {
                 "date": "2020-12-30",
                 "text": "That is exactly why he does not give a fuckiing shit about others.......",
-                "sentiment_class": "negative"
+                "sentiment_class": "negative",
+                "roberta_class": "negative"
               },
               {
                 "date": "2020-12-30",
                 "text": "Several GOP senators stood in the way of larger checks during the initial negotiations. GOP members in the house didn't get on board untill Trump supported it on Twitter.",
-                "sentiment_class": "positive"
+                "sentiment_class": "positive",
+                "roberta_class": "negative"
               },
               {
                 "date": "2020-12-30",
                 "text": "Also, I just saw your flair and I wanted to say I'm a BIG proponent of a flat tax. This system by politicians and lawyers *for* politicians and lawyers is complete bullshit.",
-                "sentiment_class": "negative"
+                "sentiment_class": "negative",
+                "roberta_class": "negative"
               }
             ]
           }
@@ -195,45 +424,275 @@
           "c_shares": 2,
           "l_comments": 12,
           "c_comments": 1,
+          "source": "archive_paired",
           "title": "Reddit bans subreddit group \"r/DonaldTrump\"",
           "has_paired_comments": true,
+          "sentiment": {
+            "Liberal": {
+              "vader": {
+                "n": 12,
+                "negative": 4,
+                "neutral": 2,
+                "positive": 6,
+                "negative_pct": 33.3,
+                "neutral_pct": 16.7,
+                "positive_pct": 50.0
+              },
+              "roberta": {
+                "n": 12,
+                "negative": 7,
+                "neutral": 1,
+                "positive": 4,
+                "negative_pct": 58.3,
+                "neutral_pct": 8.3,
+                "positive_pct": 33.3
+              }
+            },
+            "Conservative": {
+              "vader": {
+                "n": 1,
+                "negative": 0,
+                "neutral": 0,
+                "positive": 1,
+                "negative_pct": 0.0,
+                "neutral_pct": 0.0,
+                "positive_pct": 100.0
+              },
+              "roberta": {
+                "n": 1,
+                "negative": 0,
+                "neutral": 1,
+                "positive": 0,
+                "negative_pct": 0.0,
+                "neutral_pct": 100.0,
+                "positive_pct": 0.0
+              }
+            }
+          },
+          "top_words": {
+            "Liberal": [],
+            "Conservative": []
+          },
           "sample_comments": {
             "Liberal": [
               {
                 "date": "2021-01-08",
                 "text": "For real. I blame [user] in a particular. Just an all around bad person, deserving of no blessings, no love and no respect.",
-                "sentiment_class": "negative"
+                "sentiment_class": "negative",
+                "roberta_class": "negative"
               },
               {
                 "date": "2021-01-08",
                 "text": "After 4 years social media corporations tripping over each other to show just how ethical they are.",
-                "sentiment_class": "positive"
+                "sentiment_class": "positive",
+                "roberta_class": "neutral"
               },
               {
                 "date": "2021-01-08",
                 "text": "It’s hilarious reading the conservative subreddits acting like victims.",
-                "sentiment_class": "positive"
+                "sentiment_class": "positive",
+                "roberta_class": "negative"
               }
             ],
             "Conservative": [
               {
                 "date": "2021-01-08",
                 "text": "I'm curious about the opinion of this subreddit with this action by Reddit.",
-                "sentiment_class": "positive"
+                "sentiment_class": "positive",
+                "roberta_class": "neutral"
               }
             ]
           }
         },
         {
-          "url_key": "//www.theguardian.com/world/2021/jan/12/uighur-xinjiang-re-education-camp-china-gulbahar-haitiwaji",
+          "url_key": "//www.theguardian.com/us-news/live/2021/jan/13/donald-trump-impeachment-nancy-pelosi-joe-biden-mike-pence-congress-covid-coronavirus-live-updates",
           "domain": "theguardian",
+          "topic": 2,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 1,
+          "c_comments": 8,
+          "source": "archive_paired",
+          "title": "Donald Trump becomes the first US president to be impeached for a second time - live",
+          "has_paired_comments": true,
+          "sentiment": {
+            "Liberal": {
+              "vader": {
+                "n": 1,
+                "negative": 0,
+                "neutral": 0,
+                "positive": 1,
+                "negative_pct": 0.0,
+                "neutral_pct": 0.0,
+                "positive_pct": 100.0
+              },
+              "roberta": {
+                "n": 1,
+                "negative": 1,
+                "neutral": 0,
+                "positive": 0,
+                "negative_pct": 100.0,
+                "neutral_pct": 0.0,
+                "positive_pct": 0.0
+              }
+            },
+            "Conservative": {
+              "vader": {
+                "n": 8,
+                "negative": 3,
+                "neutral": 2,
+                "positive": 3,
+                "negative_pct": 37.5,
+                "neutral_pct": 25.0,
+                "positive_pct": 37.5
+              },
+              "roberta": {
+                "n": 8,
+                "negative": 5,
+                "neutral": 1,
+                "positive": 2,
+                "negative_pct": 62.5,
+                "neutral_pct": 12.5,
+                "positive_pct": 25.0
+              }
+            }
+          },
+          "top_words": {
+            "Liberal": [],
+            "Conservative": []
+          },
+          "sample_comments": {
+            "Liberal": [
+              {
+                "date": "2021-01-13",
+                "text": "He could've been impeached more than that, honestly. With the amount of crimes he committed, 2 was showing restraint.",
+                "sentiment_class": "positive",
+                "roberta_class": "negative"
+              }
+            ],
+            "Conservative": [
+              {
+                "date": "2021-01-13",
+                "text": "Total clowns, pushed out impeachment but couldn't push out a 1.6T stimulus bill when it came at a discount.",
+                "sentiment_class": "neutral",
+                "roberta_class": "negative"
+              },
+              {
+                "date": "2021-01-13",
+                "text": "Brought to you by the sensitive party of intolerance, hate, and double standards.",
+                "sentiment_class": "negative",
+                "roberta_class": "negative"
+              },
+              {
+                "date": "2021-01-13",
+                "text": "And for a second time the democrats will look like complete morons",
+                "sentiment_class": "positive",
+                "roberta_class": "negative"
+              }
+            ]
+          }
+        },
+        {
+          "url_key": "//www.economist.com/by-invitation/2021/01/05/arnold-schwarzenegger-on-why-republicans-must-stop-trump",
+          "domain": "economist",
           "topic": 1,
           "l_shares": 1,
           "c_shares": 1,
-          "l_comments": 40,
-          "c_comments": 0,
-          "title": "How I survived a Chinese 're-education' camp for Uighurs",
+          "l_comments": 1,
+          "c_comments": 6,
+          "source": "archive_paired",
+          "title": "Arnold Schwarzenegger on why Republicans must stop Trump",
+          "has_paired_comments": true,
+          "sentiment": {
+            "Liberal": {
+              "vader": {
+                "n": 1,
+                "negative": 0,
+                "neutral": 0,
+                "positive": 1,
+                "negative_pct": 0.0,
+                "neutral_pct": 0.0,
+                "positive_pct": 100.0
+              },
+              "roberta": {
+                "n": 1,
+                "negative": 0,
+                "neutral": 1,
+                "positive": 0,
+                "negative_pct": 0.0,
+                "neutral_pct": 100.0,
+                "positive_pct": 0.0
+              }
+            },
+            "Conservative": {
+              "vader": {
+                "n": 6,
+                "negative": 3,
+                "neutral": 0,
+                "positive": 3,
+                "negative_pct": 50.0,
+                "neutral_pct": 0.0,
+                "positive_pct": 50.0
+              },
+              "roberta": {
+                "n": 6,
+                "negative": 3,
+                "neutral": 2,
+                "positive": 1,
+                "negative_pct": 50.0,
+                "neutral_pct": 33.3,
+                "positive_pct": 16.7
+              }
+            }
+          },
+          "top_words": {
+            "Liberal": [],
+            "Conservative": []
+          },
+          "sample_comments": {
+            "Liberal": [
+              {
+                "date": "2021-01-05",
+                "text": "Well the terminator has principles and courage.",
+                "sentiment_class": "positive",
+                "roberta_class": "neutral"
+              }
+            ],
+            "Conservative": [
+              {
+                "date": "2021-01-05",
+                "text": "The action movie guy from the 1980's that banged his housekeeper? Well, then I guess we better.",
+                "sentiment_class": "positive",
+                "roberta_class": "neutral"
+              },
+              {
+                "date": "2021-01-05",
+                "text": "Taking advice from an adulterer who nearly bankrupted California? No thanks.",
+                "sentiment_class": "negative",
+                "roberta_class": "negative"
+              },
+              {
+                "date": "2021-01-05",
+                "text": "Yeah let’s listen to the “republican” who married a Kennedy.",
+                "sentiment_class": "positive",
+                "roberta_class": "neutral"
+              }
+            ]
+          }
+        },
+        {
+          "url_key": "//www.khou.com/mobile/article/news/politics/sheila-jackson-lee-introduces-articles-of-impeachment-against-president-donald-trump/285-a23b7a1a-b7c4-4080-96b9-81208c6f3882",
+          "domain": "khou",
+          "topic": 2,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 54,
+          "source": "archive_paired",
+          "title": "Rep. Sheila Jackson Lee introduces articles of impeachment against President Donald Trump",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         },
         {
@@ -244,8 +703,11 @@
           "c_shares": 1,
           "l_comments": 34,
           "c_comments": 0,
+          "source": "archive_paired",
           "title": "January 06, 2021 - 05:01 PM EST Democratic lawmakers call for Pence to invoke 25th Amendment, remove Trump from office",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         },
         {
@@ -256,8 +718,11 @@
           "c_shares": 1,
           "l_comments": 30,
           "c_comments": 0,
+          "source": "archive_paired",
           "title": "Republicans turn on Trump after Georgia loss",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         },
         {
@@ -268,8 +733,41 @@
           "c_shares": 1,
           "l_comments": 21,
           "c_comments": 0,
+          "source": "archive_paired",
           "title": "Democrats propose ban on 'he' and 'she' and all gender-specific words in new rules for Congress",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.bbc.co.uk/news/election-us-2020-55524838",
+          "domain": "bbc",
+          "topic": 2,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 3,
+          "source": "archive_paired",
+          "title": "US election: Trump tells Georgia election official to find votes to overturn Biden win",
+          "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
+          "sample_comments": {}
+        },
+        {
+          "url_key": "//www.chicagotribune.com/columns/rex-huppke/ct-trump-capitol-mob-fbi-arrests-cumulus-election-biden-huppke-20210112-zmxfbai4djcxncuhbcpgjdoixi-story.html",
+          "domain": "chicagotribune",
+          "topic": 10,
+          "l_shares": 1,
+          "c_shares": 1,
+          "l_comments": 0,
+          "c_comments": 3,
+          "source": "archive_paired",
+          "title": "Column: I took part in a pro-Trump attack on the US Capitol and now I have to face consequences? That’s tyranny!",
+          "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         },
         {
@@ -280,8 +778,11 @@
           "c_shares": 1,
           "l_comments": 2,
           "c_comments": 0,
+          "source": "archive_paired",
           "title": "Biden to name judge Merrick Garland as attorney general",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         },
         {
@@ -292,68 +793,11 @@
           "c_shares": 1,
           "l_comments": 1,
           "c_comments": 0,
+          "source": "archive_paired",
           "title": "Majority of House votes to impeach Trump for inciting deadly Capitol riot",
           "has_paired_comments": false,
-          "sample_comments": {}
-        },
-        {
-          "url_key": "//www.economist.com/by-invitation/2021/01/05/arnold-schwarzenegger-on-why-republicans-must-stop-trump",
-          "domain": "economist",
-          "topic": 1,
-          "l_shares": 1,
-          "c_shares": 1,
-          "l_comments": 1,
-          "c_comments": 0,
-          "title": "Arnold Schwarzenegger on why Republicans must stop Trump",
-          "has_paired_comments": false,
-          "sample_comments": {}
-        },
-        {
-          "url_key": "//www.theguardian.com/us-news/live/2021/jan/13/donald-trump-impeachment-nancy-pelosi-joe-biden-mike-pence-congress-covid-coronavirus-live-updates",
-          "domain": "theguardian",
-          "topic": 2,
-          "l_shares": 1,
-          "c_shares": 1,
-          "l_comments": 1,
-          "c_comments": 0,
-          "title": "Donald Trump becomes the first US president to be impeached for a second time - live",
-          "has_paired_comments": false,
-          "sample_comments": {}
-        },
-        {
-          "url_key": "//www.bbc.co.uk/news/election-us-2020-55524838",
-          "domain": "bbc",
-          "topic": 2,
-          "l_shares": 1,
-          "c_shares": 1,
-          "l_comments": 0,
-          "c_comments": 0,
-          "title": "US President Donald Trump has been recorded telling Georgia's top election official to \"find\" enough votes to overturn t…",
-          "has_paired_comments": false,
-          "sample_comments": {}
-        },
-        {
-          "url_key": "//www.chicagotribune.com/columns/rex-huppke/ct-trump-capitol-mob-fbi-arrests-cumulus-election-biden-huppke-20210112-zmxfbai4djcxncuhbcpgjdoixi-story.html",
-          "domain": "chicagotribune",
-          "topic": 10,
-          "l_shares": 1,
-          "c_shares": 1,
-          "l_comments": 0,
-          "c_comments": 0,
-          "title": "Hello, I am a patriotic supporter of President Donald Trump who broke into the U.S. Capitol and attacked police officers…",
-          "has_paired_comments": false,
-          "sample_comments": {}
-        },
-        {
-          "url_key": "//www.khou.com/mobile/article/news/politics/sheila-jackson-lee-introduces-articles-of-impeachment-against-president-donald-trump/285-a23b7a1a-b7c4-4080-96b9-81208c6f3882",
-          "domain": "khou",
-          "topic": 2,
-          "l_shares": 1,
-          "c_shares": 1,
-          "l_comments": 0,
-          "c_comments": 0,
-          "title": "HOUSTON — Congresswoman Sheila Jackson Lee introduced articles of impeachment against President Donald Trump on Thursday…",
-          "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         },
         {
@@ -364,8 +808,11 @@
           "c_shares": 1,
           "l_comments": 0,
           "c_comments": 0,
+          "source": "main_sample",
           "title": "Congress The majority leader’s comments drew a strong rebuke from Bernie Sanders. Senate Majority Leader Mitch McConnell…",
           "has_paired_comments": false,
+          "sentiment": {},
+          "top_words": {},
           "sample_comments": {}
         }
       ]
