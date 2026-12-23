@@ -1,14 +1,17 @@
-"""Export media overlap robustness bounds and exact shared URL pairs."""
+"""Export media overlap robustness bounds, within-(date×topic) permutation, near-duplicates, and paired article summaries."""
 from collections import Counter
+from datetime import date, timedelta
 import json
 from pathlib import Path
 import re
 
 import numpy as np
 import pandas as pd
+from sklearn.feature_extraction.text import TfidfVectorizer
 
 P = Path(__file__).resolve().parents[1] / "处理后数据"
 L, C = "Liberal", "Conservative"
+EVENTS = {"election": date(2020, 11, 3), "capitol": date(2021, 1, 6)}
 
 
 def compute_media_stats(shares_ev: pd.DataFrame, repeats: int = 3000):
@@ -43,6 +46,27 @@ def compute_media_stats(shares_ev: pd.DataFrame, repeats: int = 3000):
         null_samples.append(len(x & y) / len(x | y))
     null_pct = [round(float(x), 5) for x in np.percentile(null_samples, [2.5, 50, 97.5])]
 
+    # Within-(date × topic) shuffle controlling for both date and news topic (seed=42)
+    rng = np.random.default_rng(42)
+    dt_blocks = [
+        (grp.domain.to_numpy(), int((grp.community == L).sum()))
+        for _, grp in shares_ev.groupby(["date", "topic"])
+    ]
+    dt_samples = []
+    for _ in range(repeats):
+        x, y = set(), set()
+        for values, n_l in dt_blocks:
+            if n_l == 0:
+                y.update(values)
+            elif n_l == len(values):
+                x.update(values)
+            else:
+                perm = rng.permutation(values)
+                x.update(perm[:n_l])
+                y.update(perm[n_l:])
+        dt_samples.append(len(x & y) / len(x | y))
+    dt_pct = [round(float(x), 5) for x in np.percentile(dt_samples, [2.5, 50, 97.5])]
+
     return {
         "liberal_shares": int(len(left)),
         "conservative_shares": int(len(right)),
@@ -56,6 +80,63 @@ def compute_media_stats(shares_ev: pd.DataFrame, repeats: int = 3000):
         "repeats": repeats,
         "equal_count_jaccard_pct": {"p2_5": eq_pct[0], "p50": eq_pct[1], "p97_5": eq_pct[2]},
         "within_day_shuffle_jaccard_pct": {"p2_5": null_pct[0], "p50": null_pct[1], "p97_5": null_pct[2]},
+        "within_day_topic_shuffle_jaccard_pct": {"p2_5": dt_pct[0], "p50": dt_pct[1], "p97_5": dt_pct[2]},
+    }
+
+
+def detect_near_duplicates(articles: pd.DataFrame, event: str, threshold: float = 0.85) -> dict:
+    """Detect syndicated / near-duplicate articles across distinct url_keys between L and C."""
+    day = EVENTS[event]
+    lo, hi = str(day - timedelta(days=7)), str(day + timedelta(days=7))
+    sub = articles[
+        (articles.date >= lo)
+        & (articles.date <= hi)
+        & (articles.url_key.fillna("") != "")
+        & (articles.text.str.len() >= 150)
+    ].copy()
+    sub["tlen"] = sub["text"].str.len()
+    sub = sub.sort_values("tlen", ascending=False).drop_duplicates(["community", "url_key"])
+
+    lib = sub[sub.community == L].reset_index(drop=True)
+    con = sub[sub.community == C].reset_index(drop=True)
+    if lib.empty or con.empty:
+        return {"threshold": threshold, "pair_count": 0, "unique_l_urls": 0, "unique_c_urls": 0, "examples": []}
+
+    vec = TfidfVectorizer(stop_words="english", max_features=20000, sublinear_tf=True, min_df=2)
+    all_texts = lib["text"].tolist() + con["text"].tolist()
+    x = vec.fit_transform(all_texts)
+    xl = x[:len(lib)]
+    xc = x[len(lib):]
+    sim = (xl @ xc.T).tocoo()
+
+    hits = []
+    l_urls, c_urls = set(), set()
+    for i, j, val in zip(sim.row, sim.col, sim.data):
+        if val < threshold:
+            continue
+        uk_l = str(lib.at[i, "url_key"])
+        uk_c = str(con.at[j, "url_key"])
+        if uk_l == uk_c:
+            continue
+        l_urls.add(uk_l)
+        c_urls.add(uk_c)
+        hits.append({
+            "cosine": round(float(val), 3),
+            "l_domain": str(lib.at[i, "domain"]),
+            "c_domain": str(con.at[j, "domain"]),
+            "l_date": str(lib.at[i, "date"]),
+            "c_date": str(con.at[j, "date"]),
+            "same_domain": str(lib.at[i, "domain"]) == str(con.at[j, "domain"]),
+            "snippet": re.sub(r"\s+", " ", str(lib.at[i, "text"])).strip()[:120],
+        })
+    hits.sort(key=lambda r: (-r["cosine"], r["l_date"], r["l_domain"]))
+    return {
+        "threshold": threshold,
+        "pair_count": len(hits),
+        "unique_l_urls": len(l_urls),
+        "unique_c_urls": len(c_urls),
+        "same_domain_pairs": sum(1 for h in hits if h["same_domain"]),
+        "examples": hits[:5],
     }
 
 
@@ -75,6 +156,36 @@ def _sentiment_summary(df: pd.DataFrame, col: str) -> dict:
         "negative_pct": round(100.0 * neg / n, 1),
         "neutral_pct": round(100.0 * neu / n, 1),
         "positive_pct": round(100.0 * pos / n, 1),
+    }
+
+
+def _macro_article_sentiment(paired_items: list[dict], side: str, model_key: str) -> dict | None:
+    vals = [x["sentiment"][side][model_key] for x in paired_items if x["sentiment"][side][model_key]["n"] > 0]
+    if not vals:
+        return None
+    return {
+        "n_articles": len(vals),
+        "negative_pct": round(float(np.mean([v["negative_pct"] for v in vals])), 1),
+        "neutral_pct": round(float(np.mean([v["neutral_pct"] for v in vals])), 1),
+        "positive_pct": round(float(np.mean([v["positive_pct"] for v in vals])), 1),
+    }
+
+
+def _weighted_paired_sentiment(paired_items: list[dict], side: str, model_key: str) -> dict | None:
+    tot_n = sum(x["sentiment"][side][model_key]["n"] for x in paired_items)
+    if tot_n == 0:
+        return None
+    neg = sum(x["sentiment"][side][model_key]["negative"] for x in paired_items)
+    neu = sum(x["sentiment"][side][model_key]["neutral"] for x in paired_items)
+    pos = sum(x["sentiment"][side][model_key]["positive"] for x in paired_items)
+    return {
+        "n": int(tot_n),
+        "negative": int(neg),
+        "neutral": int(neu),
+        "positive": int(pos),
+        "negative_pct": round(100.0 * neg / tot_n, 1),
+        "neutral_pct": round(100.0 * neu / tot_n, 1),
+        "positive_pct": round(100.0 * pos / tot_n, 1),
     }
 
 
@@ -199,35 +310,101 @@ def extract_shared_urls(
     return items
 
 
+def build_paired_summary(stats: dict, shared_urls: list[dict]) -> dict:
+    l_exact_shares = sum(x["l_shares"] for x in shared_urls)
+    c_exact_shares = sum(x["c_shares"] for x in shared_urls)
+    l_dom_pct = round(100.0 * stats["liberal_shared_posts"] / max(1, stats["liberal_shares"]), 1)
+    c_dom_pct = round(100.0 * stats["conservative_shared_posts"] / max(1, stats["conservative_shares"]), 1)
+    l_url_pct = round(100.0 * l_exact_shares / max(1, stats["liberal_shares"]), 1)
+    c_url_pct = round(100.0 * c_exact_shares / max(1, stats["conservative_shares"]), 1)
+
+    paired = [x for x in shared_urls if x["has_paired_comments"]]
+    summary = {
+        "same_outlet_vs_same_article": {
+            "liberal_shared_domain_pct": l_dom_pct,
+            "liberal_exact_url_pct": l_url_pct,
+            "liberal_same_outlet_diff_article_pct": round(l_dom_pct - l_url_pct, 1),
+            "conservative_shared_domain_pct": c_dom_pct,
+            "conservative_exact_url_pct": c_url_pct,
+            "conservative_same_outlet_diff_article_pct": round(c_dom_pct - c_url_pct, 1),
+            "liberal_exact_url_shares": int(l_exact_shares),
+            "conservative_exact_url_shares": int(c_exact_shares),
+        },
+        "paired_articles": len(paired),
+        "comment_weighted": None,
+        "article_equal_weighted": None,
+        "excluding_largest_article": None,
+    }
+    if paired:
+        summary["comment_weighted"] = {
+            side: {m: _weighted_paired_sentiment(paired, side, m) for m in ("vader", "roberta")}
+            for side in (L, C)
+        }
+        summary["article_equal_weighted"] = {
+            side: {m: _macro_article_sentiment(paired, side, m) for m in ("vader", "roberta")}
+            for side in (L, C)
+        }
+        largest = paired[0]  # sorted descending by total comments
+        rest = paired[1:]
+        tot_all = sum(x["l_comments"] + x["c_comments"] for x in paired)
+        largest_n = largest["l_comments"] + largest["c_comments"]
+        summary["excluding_largest_article"] = {
+            "excluded_domain": largest["domain"],
+            "excluded_title": largest["title"][:120],
+            "excluded_comments": largest_n,
+            "excluded_share_pct": round(100.0 * largest_n / max(1, tot_all), 1),
+            "remaining_articles": len(rest),
+            "remaining_comments": sum(x["l_comments"] + x["c_comments"] for x in rest),
+            "comment_weighted": {
+                side: {m: _weighted_paired_sentiment(rest, side, m) for m in ("vader", "roberta")}
+                for side in (L, C)
+            } if rest else None,
+            "article_equal_weighted": {
+                side: {m: _macro_article_sentiment(rest, side, m) for m in ("vader", "roberta")}
+                for side in (L, C)
+            } if rest else None,
+        }
+    return summary
+
+
 def main():
     shares = pd.read_parquet(P / "shares.parquet")
     threads = pd.read_parquet(P / "threads.parquet")
     comments = pd.read_parquet(P / "comments.parquet")
     paired_path = P / "paired_shared_comments.parquet"
     paired_df = pd.read_parquet(paired_path) if paired_path.exists() else None
-    articles = pd.read_parquet(P / "articles_topics.parquet", columns=["article_id", "text"])
+    articles = pd.read_parquet(P / "articles_topics.parquet", columns=["article_id", "community", "date", "url_key", "domain", "text"])
     art_map = dict(zip(articles.article_id.astype(str), articles.text.astype(str)))
 
     payload = {"events": {}}
     for event in ("election", "capitol"):
         sev = shares[shares.event == event]
         stats = compute_media_stats(sev, repeats=3000)
+        near_dup = detect_near_duplicates(articles, event, threshold=0.85)
         shared_urls = extract_shared_urls(event, sev, threads, comments, paired_df, art_map)
         stats["exact_shared_urls"] = len(shared_urls)
         stats["paired_comment_urls"] = sum(1 for x in shared_urls if x["has_paired_comments"])
         stats["paired_comments_total"] = sum(
             x["l_comments"] + x["c_comments"] for x in shared_urls if x["has_paired_comments"]
         )
+        paired_summary = build_paired_summary(stats, shared_urls)
         payload["events"][event] = {
             "stats": stats,
+            "near_duplicate_check": near_dup,
+            "paired_summary": paired_summary,
             "shared_urls": shared_urls,
         }
         print(
-            f"{event}: domains L={stats['liberal_domains']} C={stats['conservative_domains']} "
-            f"shared={stats['shared_domains']} jaccard={stats['observed_jaccard']:.4f} "
-            f"upper={stats['jaccard_upper_bound']:.4f} shared_urls={stats['exact_shared_urls']} "
+            f"{event}: jac={stats['observed_jaccard']:.4f} "
+            f"eq={stats['equal_count_jaccard_pct']['p50']:.4f} "
+            f"day={stats['within_day_shuffle_jaccard_pct']['p50']:.4f} "
+            f"day_topic={stats['within_day_topic_shuffle_jaccard_pct']['p50']:.4f} "
+            f"near_dup={near_dup['pair_count']} "
             f"paired={stats['paired_comment_urls']} ({stats['paired_comments_total']} comments)"
         )
+        if paired_summary["excluding_largest_article"]:
+            ex = paired_summary["excluding_largest_article"]
+            print(f"  ex-largest: {ex['excluded_domain']} ({ex['excluded_comments']}/{ex['excluded_share_pct']}%) -> rem {ex['remaining_articles']} arts / {ex['remaining_comments']} comments")
 
     out_path = P / "media_robustness.json"
     out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")

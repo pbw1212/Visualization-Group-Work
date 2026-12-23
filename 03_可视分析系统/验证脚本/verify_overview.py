@@ -166,6 +166,37 @@ with sync_playwright() as p:
         page.locator("#toggle").click()
         changed(page, exclude=hot); count(page, 157); bounds(page, w, h)
         if w == 1440: page.screenshot(path=str(OUT / "02_概览移除热帖.png"), full_page=True)
+        page.locator("#restore-excluded").click(); changed(page, exclude="")
+        # Test stability ribbon chart 4 tabs
+        assert page.locator("#stability-chart-wrap svg.stability-svg").is_visible()
+        for stab_key, expected_word in [
+            ("order_match", "帖子等权"),
+            ("peak_prob", "10 月 29 日"),
+            ("cross_zero", "归零"),
+            ("top_share", "31.2%"),
+        ]:
+            page.locator(f'.stab-metric-btn[data-stab="{stab_key}"]').click()
+            page.wait_for_function(
+                "w => document.querySelector('#stability-lead').textContent.includes(w)",
+                arg=expected_word,
+            )
+            assert page.locator("#stability-chart-wrap svg.stability-svg").is_visible()
+        # Test global 3-scale switcher
+        page.locator('.scale-sw-btn[data-scale="full"]').click()
+        changed(page, scale="full")
+        assert page.locator("#scale-banner").is_visible()
+        assert page.locator("#toggle").is_disabled()
+        assert "1,980" in page.locator("#scale-banner").inner_text() and "41,695" in page.locator("#scale-banner").inner_text()
+        if w == 1440: page.screenshot(path=str(OUT / "13_全量规模对照.png"), full_page=False)
+        page.locator('.scale-sw-btn[data-scale="nested32"]').click()
+        changed(page, scale="nested32")
+        assert "474" in page.locator("#scale-banner").inner_text() and "9,442" in page.locator("#scale-banner").inner_text()
+        page.locator('.scale-sw-btn[data-scale="main"]').click()
+        changed(page, scale="")
+        assert not page.locator("#scale-banner").is_visible()
+        # Re-exclude hot for subsequent date checks
+        page.locator("#toggle").click()
+        changed(page, exclude=hot); count(page, 157); bounds(page, w, h)
         dates(page, 1, 1)
         changed(page, lo="1", hi="1", exclude=hot)
         count(page, 105)
@@ -236,7 +267,7 @@ with sync_playwright() as p:
             ready(page)
             bounds(page, w, h)
         assert not errors, errors
-        browser_checks.append(f"{w}x{h}: 日期选择、拖选、多帖移除、恢复、话题、社区、四指标(含加权)、同轴、撤销、URL恢复、复制链接、事件切换、帖子点选、原句、键盘、空样本全部通过；24 种组合布局无横向溢出")
+        browser_checks.append(f"{w}x{h}: 日期选择、拖选、多帖移除、恢复、话题、社区、四指标(含加权)、稳定性带状图4指标、全站3规模切换、同轴、撤销、URL恢复、复制链接、事件切换、帖子点选、原句、键盘、空样本全部通过；24 种组合布局无横向溢出")
         page.close()
     browser.close()
 

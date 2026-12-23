@@ -2,10 +2,10 @@
   "reply_api_cases": 105,
   "word_api_cases": 72,
   "bigram_api_cases": 10,
-  "invalid_conditions": 6,
+  "invalid_conditions": 8,
   "browser": [
-    "1366×768：文本/双词短语(URL持久化)、双派移除动态标题、紧凑时间线+sym=1持久化、接收者节点user筛选、无停用词噪声、阈值、空样本、重置与16组边界版面全部通过",
-    "1440×900：文本/双词短语(URL持久化)、双派移除动态标题、紧凑时间线+sym=1持久化、接收者节点user筛选、无停用词噪声、阈值、空样本、重置与16组边界版面全部通过"
+    "1366×768：文本/双词短语(URL持久化)、双情感模型分歧反转图、dynamic term语境、双派移除动态标题、紧凑时间线+sym=1持久化、min_history动态标题、接收者节点user筛选、t-SNE精确threads框选、无停用词噪声、阈值、空样本、重置与16组边界版面全部通过",
+    "1440×900：文本/双词短语(URL持久化)、双情感模型分歧反转图、dynamic term语境、双派移除动态标题、紧凑时间线+sym=1持久化、min_history动态标题、接收者节点user筛选、t-SNE精确threads框选、无停用词噪声、阈值、空样本、重置与16组边界版面全部通过"
   ],
   "term": {
     "before": [

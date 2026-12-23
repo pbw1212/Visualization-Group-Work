@@ -1,4 +1,5 @@
 """Serve The Reddit Review dashboard using the processed Parquet files."""
+import csv
 from datetime import date, timedelta
 from functools import lru_cache
 import json
@@ -7,10 +8,10 @@ from pathlib import Path
 import re
 
 import duckdb
-from analytics import (classify, cross_history_summary, domain_metrics, extract_bigrams,
-                       filter_comments, loto_analysis, overview_peaks, phase_robustness,
-                       select_edges, word_metrics, sentiments, sentiments_daily, concordance,
-                       network_metrics, DIRECTIONS, SENTIMENTS)
+from analytics import (classify, cross_history_summary, domain_metrics, emotion_divergence,
+                       extract_bigrams, filter_comments, loto_analysis, overview_peaks,
+                       phase_robustness, select_edges, word_metrics, sentiments,
+                       sentiments_daily, concordance, network_metrics, DIRECTIONS, SENTIMENTS)
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -64,6 +65,16 @@ sentiment_audit_path = DATA / "sentiment_audit.json"
 SENTIMENT_AUDIT = json.loads(sentiment_audit_path.read_text(encoding="utf-8")) if sentiment_audit_path.exists() else None
 topic_audit_path = DATA / "topic_audit.json"
 TOPIC_AUDIT = json.loads(topic_audit_path.read_text(encoding="utf-8")) if topic_audit_path.exists() else None
+topic_val_path = DATA / "topic_validation.json"
+TOPIC_VALIDATION = json.loads(topic_val_path.read_text(encoding="utf-8")) if topic_val_path.exists() else None
+review_csv_path = DATA / "sentiment_review.csv"
+REVIEW_MAP = {}
+if review_csv_path.exists():
+    with review_csv_path.open(encoding="utf-8-sig", newline="") as _fh:
+        for _row in csv.DictReader(_fh):
+            _hc = str(_row.get("human_class") or "").strip()
+            if _hc:
+                REVIEW_MAP[str(_row["comment"])] = [_hc, str(_row.get("note") or "").strip()]
 topic_proj_path = DATA / "topic_projection.json"
 TOPIC_PROJECTION = json.loads(topic_proj_path.read_text(encoding="utf-8"))
 TOPIC_SPACE_META = {
@@ -163,6 +174,7 @@ def meta():
         "sentiment_audit": SENTIMENT_AUDIT,
         "sentiment_comparison": SENTIMENT_COMPARISON,
         "topic_audit": TOPIC_AUDIT,
+        "topic_validation": TOPIC_VALIDATION,
         "topic_space": TOPIC_SPACE_META,
         "media_robustness": MEDIA_ROBUSTNESS,
         "sampling_sensitivity": SAMPLING_SENSITIVITY,
@@ -176,7 +188,7 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
          token="", compare="", wmode="comment", pwin: int = 7,
          sentiment="", direction="", author="", target="", user="",
          location="", domain="", threshold: float = .8, min_history: int = 5,
-         sm="vader", emotion_scope="all"):
+         sm="vader", emotion_scope="all", threads=""):
     if (event not in EVENTS or not -7 <= lo <= hi <= 7
             or metric not in ("comments", "weighted", "shares", "authors")
             or pwin not in (3, 5, 7)
@@ -196,10 +208,15 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
     excluded_ids = list(dict.fromkeys(t.strip() for t in exclude.split(",") if t.strip()))
     if len(excluded_ids) > 10:
         raise HTTPException(400, "单次最多移掉 10 篇帖子")
-    for thread in (*excluded_ids, inspect):
+    brushed_ids = list(dict.fromkeys(t.strip() for t in threads.split(",") if t.strip()))
+    if len(brushed_ids) > 100:
+        raise HTTPException(400, "单次最多框选 100 篇帖子")
+    for thread in (*excluded_ids, *brushed_ids, inspect):
         if thread and (thread not in THREAD_INDEX or THREAD_INDEX[thread]["event"] != event):
             raise HTTPException(400, "帖子不属于当前事件")
     exclude_norm = ",".join(excluded_ids)
+    threads_norm = ",".join(brushed_ids)
+    brushed_set = set(brushed_ids)
     original = COMMENTS[COMMENTS.event == event]
     shares = SHARES[SHARES.event == event]
     edges = classify(REPLIES[REPLIES.event == event], threshold, min_history)
@@ -213,8 +230,10 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
         metric = "comments"
 
     remaining = original[~original.thread.isin(excluded_ids)] if excluded_ids else original
-    original_focus = topic_filter(original, topic)
-    current_focus = topic_filter(remaining, topic)
+    original_base = original[original.thread.isin(brushed_set)] if brushed_set else original
+    remaining_base = remaining[remaining.thread.isin(brushed_set)] if brushed_set else remaining
+    original_focus = topic_filter(original_base, topic)
+    current_focus = topic_filter(remaining_base, topic)
     facet = dict(token=token, sentiment=sentiment, location=location,
                  direction=direction, author=author, target=target, user=user, domain=domain, sent_col=sent_col)
     original_hits = filter_comments(original_focus, edges, **facet)
@@ -248,8 +267,8 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
     if inspect and metric != "shares":
         contribution = daily(current_hits[current_hits.thread == inspect], metric, set())
 
-    all_period = filter_comments(remaining[remaining.offset.between(lo, hi)], edges, **facet)
-    all_original_period = filter_comments(original[original.offset.between(lo, hi)], edges, **facet)
+    all_period = filter_comments(remaining_base[remaining_base.offset.between(lo, hi)], edges, **facet)
+    all_original_period = filter_comments(original_base[original_base.offset.between(lo, hi)], edges, **facet)
     topic_rows = []
     for topic_id, name in TOPICS.items():
         item = {"id": topic_id, "name": name}
@@ -268,11 +287,10 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
     text_analysis = word_metrics(word_current, word_before, token, wmode=wmode)
     emotion_facets = {k: v for k, v in facet.items() if k not in ("token", "sentiment")}
     emotion_token = token if emotion_scope == "word" else ""
-    text_analysis["emotion"] = sentiments(
-        filter_comments(context_period, edges, token=emotion_token, **emotion_facets),
-        filter_comments(before_context_period, edges, token=emotion_token, **emotion_facets),
-        sent_col=sent_col,
-    )
+    em_cur = filter_comments(context_period, edges, token=emotion_token, **emotion_facets)
+    em_bef = filter_comments(before_context_period, edges, token=emotion_token, **emotion_facets)
+    text_analysis["emotion"] = sentiments(em_cur, em_bef, sent_col=sent_col)
+    text_analysis["emotion_divergence"] = emotion_divergence(em_cur, em_bef, REVIEW_MAP)
     text_analysis["emotion_daily"] = sentiments_daily(
         filter_comments(current_focus, edges, token=emotion_token, **emotion_facets),
         sent_col=sent_col,
@@ -296,7 +314,7 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
     )
 
     edge_period = edges[edges.comment.isin(filter_comments(context_period, edges, token=token, sentiment=sentiment, domain=domain, sent_col=sent_col).comment)]
-    edge_topics = edges[edges.comment.isin(filter_comments(remaining[remaining.offset.between(lo, hi)], edges, token=token, sentiment=sentiment, domain=domain, sent_col=sent_col).comment)]
+    edge_topics = edges[edges.comment.isin(filter_comments(remaining_base[remaining_base.offset.between(lo, hi)], edges, token=token, sentiment=sentiment, domain=domain, sent_col=sent_col).comment)]
     eligible_topics = select_edges(edge_topics, location)
     net_topics = []
     for t, name in TOPICS.items():
@@ -340,6 +358,7 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
             "comments": c_cnt,
             "period_comments": p_cnt,
             "excluded": tid in excluded_set,
+            "in_brush": (tid in brushed_set) if brushed_set else False,
             "active": active,
         })
         if t_id > 0:
@@ -387,7 +406,8 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
                   "sentiment": sentiment, "direction": direction,
                   "author": author, "target": target, "user": user,
                   "location": location, "domain": domain, "threshold": threshold,
-                  "min_history": min_history, "sm": sm, "emotion_scope": emotion_scope},
+                  "min_history": min_history, "sm": sm, "emotion_scope": emotion_scope,
+                  "threads": threads_norm},
         "event": EVENTS[event],
         "dates": [(event_date + timedelta(days=d)).isoformat() for d in range(-7, 8)],
         "timeline": {"base": daily(baseline, metric, set(range(-7, 8)) - set(shares.offset.unique()) if metric == "shares" else set()),

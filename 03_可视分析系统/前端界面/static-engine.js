@@ -868,6 +868,95 @@
     return result;
   }
 
+  function emotionDivergence(records, before, reviewMap) {
+    const rmap = reviewMap || {};
+    const models = {};
+    for (const [key, col] of [["vader", "sentiment_class"], ["roberta", "roberta_class"]]) {
+      const curStats = {};
+      const befStats = {};
+      for (let si = 0; si < SIDES.length; si++) {
+        const side = SIDES[si];
+        let nc = 0, cNeg = 0, nb = 0, bNeg = 0;
+        for (let i = 0; i < records.length; i++) {
+          const r = records[i];
+          if (r.community !== side) continue;
+          nc += 1;
+          if (r[col] === "negative") cNeg += 1;
+        }
+        for (let i = 0; i < before.length; i++) {
+          const r = before[i];
+          if (r.community !== side) continue;
+          nb += 1;
+          if (r[col] === "negative") bNeg += 1;
+        }
+        curStats[side] = { n: nc, negPct: nc ? (100.0 * cNeg / nc) : null };
+        befStats[side] = { n: nb, negPct: nb ? (100.0 * bNeg / nb) : null };
+      }
+      const lp = curStats.Liberal.negPct;
+      const cp = curStats.Conservative.negPct;
+      const blp = befStats.Liberal.negPct;
+      const bcp = befStats.Conservative.negPct;
+      models[key] = {
+        lib_n: curStats.Liberal.n,
+        con_n: curStats.Conservative.n,
+        lib_neg_pct: lp,
+        con_neg_pct: cp,
+        diff_pp: (cp !== null && lp !== null) ? (cp - lp) : null,
+        before_lib_neg_pct: blp,
+        before_con_neg_pct: bcp,
+        before_diff_pp: (bcp !== null && blp !== null) ? (bcp - blp) : null,
+      };
+    }
+    const vd = models.vader.diff_pp;
+    const rd = models.roberta.diff_pp;
+    const opposite = Boolean(vd !== null && rd !== null && ((vd > 0 && rd < 0) || (vd < 0 && rd > 0)));
+
+    const disItems = [];
+    for (let i = 0; i < records.length; i++) {
+      const r = records[i];
+      if (r.sentiment_class === r.roberta_class) continue;
+      const cid = String(r.comment);
+      const full = cleanWhitespace(r.text);
+      const rev = Object.prototype.hasOwnProperty.call(rmap, cid) ? rmap[cid] : null;
+      const hCls = rev ? String(rev[0]) : "";
+      const hNote = rev ? String(rev[1]) : "";
+      const vulgar = VULGAR_RE.test(full) ? 1 : 0;
+      const chars = Array.from(full);
+      const excerpt = chars.length > 280 ? chars.slice(0, 280).join("") + "…" : full;
+      disItems.push({
+        revRank: rev ? 0 : 1,
+        vulgar,
+        dist: Math.abs(chars.length - 135),
+        comment: cid,
+        payload: {
+          comment: cid,
+          side: r.community,
+          date: r.date,
+          topic: r.topic,
+          thread: r.thread,
+          vader: r.sentiment_class,
+          roberta: r.roberta_class,
+          human_class: hCls,
+          note: hNote,
+          text: excerpt,
+        },
+      });
+    }
+    disItems.sort((a, b) => (
+      (a.revRank - b.revRank) ||
+      (a.vulgar - b.vulgar) ||
+      (a.dist - b.dist) ||
+      cmpStr(a.comment, b.comment)
+    ));
+    return {
+      models,
+      opposite_sign: opposite,
+      disagreement_count: disItems.length,
+      total_comments: records.length,
+      disagreements: disItems.slice(0, 12).map(x => x.payload),
+    };
+  }
+
   function sentimentDailyMetrics(records, sentCol = "sentiment_class") {
     const result = {};
     for (let si = 0; si < SIDES.length; si++) {
@@ -1494,6 +1583,7 @@
           topicIdSet,
           topicTerms,
           titleTranslations: raw.title_translations || {},
+          reviewMap: raw.review_map || {},
           commentsByEvent,
           commentIndex,
           sharesByEvent,
@@ -1566,6 +1656,7 @@
     const minHistoryP = parseIntParam(params, "min_history", 5);
     const sm = params.has("sm") ? params.get("sm") : "vader";
     const emotionScope = params.has("emotion_scope") ? params.get("emotion_scope") : "all";
+    const threadsParam = params.has("threads") ? params.get("threads") : "";
 
     if (!loP.ok || !hiP.ok || !topicP.ok || !thresholdP.ok || !pwinP.ok || !minHistoryP.ok) {
       return { status: 400, payload: { detail: "筛选条件不合法" } };
@@ -1628,7 +1719,26 @@
         return { status: 400, payload: { detail: "帖子不属于当前事件" } };
       }
     }
+    const brushedIds = [];
+    const brushedSet = new Set();
+    const bParts = threadsParam.split(",");
+    for (let i = 0; i < bParts.length; i++) {
+      const tid = bParts[i].trim();
+      if (tid && !brushedSet.has(tid)) {
+        brushedSet.add(tid);
+        brushedIds.push(tid);
+      }
+    }
+    if (brushedIds.length > 100) {
+      return { status: 400, payload: { detail: "单次最多框选 100 篇帖子" } };
+    }
+    for (const tid of brushedIds) {
+      if (!ds.threadIndex.has(tid) || ds.threadIndex.get(tid).event !== event) {
+        return { status: 400, payload: { detail: "帖子不属于当前事件" } };
+      }
+    }
     const excludeNorm = excludedIds.join(",");
+    const threadsNorm = brushedIds.join(",");
 
     const original = ds.commentsByEvent.get(event) || [];
     const shares = ds.sharesByEvent.get(event) || [];
@@ -1653,8 +1763,10 @@
     }
 
     const remaining = excludedIds.length ? original.filter(r => !seenExclude.has(r.thread)) : original;
-    const originalFocus = topicFilter(original, topic);
-    const currentFocus = topicFilter(remaining, topic);
+    const originalBase = brushedIds.length ? original.filter(r => brushedSet.has(r.thread)) : original;
+    const remainingBase = brushedIds.length ? remaining.filter(r => brushedSet.has(r.thread)) : remaining;
+    const originalFocus = topicFilter(originalBase, topic);
+    const currentFocus = topicFilter(remainingBase, topic);
     const facet = { token, sentiment, location, direction, author, target, user, domain, sent_col: sentCol };
 
     const originalHits = filterComments(originalFocus, edges, facet);
@@ -1703,9 +1815,9 @@
       ? dailySeries(currentHits.filter(r => r.thread === inspect), metric, new Set())
       : null;
 
-    const remPeriod = remaining.filter(inPeriod);
+    const remPeriod = remainingBase.filter(inPeriod);
     const allPeriod = filterComments(remPeriod, edges, facet);
-    const allOriginalPeriod = filterComments(original.filter(inPeriod), edges, facet);
+    const allOriginalPeriod = filterComments(originalBase.filter(inPeriod), edges, facet);
 
     const topicRows = ds.topicIds.map(tid => {
       const item = { id: tid, name: ds.topics[String(tid)] };
@@ -1749,11 +1861,10 @@
       domain,
       sent_col: sentCol,
     };
-    textAnalysis.emotion = sentimentMetrics(
-      filterComments(contextPeriod, edges, emotionFacets),
-      filterComments(beforeContextPeriod, edges, emotionFacets),
-      sentCol
-    );
+    const emCur = filterComments(contextPeriod, edges, emotionFacets);
+    const emBef = filterComments(beforeContextPeriod, edges, emotionFacets);
+    textAnalysis.emotion = sentimentMetrics(emCur, emBef, sentCol);
+    textAnalysis.emotion_divergence = emotionDivergence(emCur, emBef, ds.reviewMap);
     textAnalysis.emotion_daily = sentimentDailyMetrics(
       filterComments(currentFocus, edges, emotionFacets),
       sentCol
@@ -1846,6 +1957,7 @@
         comments: cCnt,
         period_comments: pCnt,
         excluded: seenExclude.has(tid),
+        in_brush: brushedIds.length ? brushedSet.has(tid) : false,
         active,
       };
     });
@@ -1948,7 +2060,7 @@
           event, lo, hi, metric, topic, side, exclude: excludeNorm, inspect,
           token, compare, wmode, pwin, sentiment, direction, author, target, user,
           location, domain, threshold, min_history: minHistory, sm,
-          emotion_scope: emotionScope,
+          emotion_scope: emotionScope, threads: threadsNorm,
         },
         event: eventInfo,
         dates,
@@ -2021,7 +2133,7 @@
           "event", "lo", "hi", "metric", "topic", "side", "exclude", "inspect",
           "token", "compare", "wmode", "pwin", "sentiment", "direction", "author",
           "target", "user", "location", "domain", "threshold", "min_history",
-          "sm", "emotion_scope",
+          "sm", "emotion_scope", "threads",
         ];
         const normKey = keys.map(k => (url.searchParams.has(k) ? k + "=" + url.searchParams.get(k) : "")).join("&");
         let cached = cacheGet(normKey);

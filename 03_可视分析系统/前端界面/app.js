@@ -11,16 +11,17 @@ const DEFAULT = {
   token: "", compare: "", wmode: "comment", pwin: 7,
   sentiment: "", direction: "", author: "", target: "", user: "",
   location: "", domain: "", threshold: 0.8, min_history: 5, sm: "vader",
-  emotion_scope: "all", sym: false, mode: "words"
+  emotion_scope: "all", threads: "", sym: false, mode: "words", scale: "main"
 };
-const CLIENT_ONLY_KEYS = ["same", "panel", "sym", "mode"];
+const CLIENT_ONLY_KEYS = ["same", "panel", "sym", "mode", "scale"];
 const METRICS = { comments: "评论数", weighted: "加权估算评论", shares: "新闻分享帖", authors: "发言人数" };
 const WMODE_LABEL = { comment: "评论等权", author: "作者等权", thread: "帖子等权" };
 const WMODE_UNIT = { comment: "每千条评论", author: "作者均‰", thread: "帖子均‰" };
 const EMOTION_CN = { negative: "负面", neutral: "中性", positive: "正面" };
 const EMOTION_KEYS = ["negative", "neutral", "positive"];
-const FACET_KEYS = ["token", "sentiment", "direction", "author", "target", "user", "location", "domain"];
-const CLEAR_FACETS = { token: "", sentiment: "", direction: "", author: "", target: "", user: "", location: "", domain: "" };
+const FACET_KEYS = ["token", "sentiment", "direction", "author", "target", "user", "location", "domain", "threads"];
+const CLEAR_FACETS = { token: "", sentiment: "", direction: "", author: "", target: "", user: "", location: "", domain: "", threads: "" };
+const SCALE_LABEL = { main: "主样本 8 帖/日", nested32: "嵌套 32 帖/日", full: "全量 4,099 帖" };
 const TOPIC_COLORS = {
   0: "#9a9891", 1: "#6b5b7b", 2: "#3c546a", 3: "#8c4a32", 4: "#9e3834",
   5: "#4c6a6b", 6: "#2d6a5f", 7: "#7c6848", 8: "#2f5275", 9: "#9a6b2f", 10: "#545863",
@@ -48,7 +49,9 @@ let meta, data, state = { ...DEFAULT }, undoStack = [], request, serial = 0, loa
 let drag = null, detailPost = null, keyAnchor = null, keyCursor = null;
 let hoverTimeline = null, activePairIdx = 0;
 let topicColorMode = "side", mapBrushIds = null, mapDrag = null;
-let lotoHoverId = null, lotoSort = "count";
+let lotoHoverId = null, lotoSort = "count", stabMetric = "top_share";
+const activeScaleView = () => (state.scale !== "main" ? (meta?.sampling_sensitivity?.scale_views?.[state.scale]?.[state.event] || null) : null);
+const brushedIds = () => (state.threads ? state.threads.split(",").filter(Boolean) : []);
 
 function modelTooltip() {
   const cmp = meta?.sentiment_comparison?.models?.[state.sm];
@@ -96,7 +99,9 @@ function readState() {
   if (s.lo < -7 || s.hi > 7 || s.lo > s.hi) s.lo = s.hi = 0;
   if (s.topic !== -1 && !(s.topic in meta.topics)) s.topic = -1;
   if (/^T-[a-f0-9]+(?:,T-[a-f0-9]+)*$/.test(q.get("exclude") || "")) s.exclude = q.get("exclude");
+  if (/^T-[a-f0-9]+(?:,T-[a-f0-9]+)*$/.test(q.get("threads") || "")) s.threads = q.get("threads");
   if (/^T-[a-f0-9]+$/.test(q.get("inspect") || "")) s.inspect = q.get("inspect");
+  if (["main", "nested32", "full"].includes(q.get("scale"))) s.scale = q.get("scale");
   s.same = q.get("same") === "1";
   s.sym = q.get("sym") === "1";
   if (q.get("mode") === "phrases" || q.get("mode") === "words") s.mode = q.get("mode");
@@ -122,6 +127,7 @@ function commit(change, options = {}) {
   if ("event" in change && change.event !== state.event) {
     if (!("sym" in change)) next.sym = false;
     if (!("compare" in change)) next.compare = "";
+    if (!("threads" in change)) next.threads = "";
   }
   if ("token" in change && change.token && !("mode" in change)) {
     next.mode = change.token.includes(" ") ? "phrases" : "words";
@@ -136,6 +142,9 @@ function commit(change, options = {}) {
     activePairIdx = 0;
     mapBrushIds = null;
     lotoHoverId = null;
+  }
+  if ("threads" in change && change.threads !== state.threads) {
+    mapBrushIds = null;
   }
   if (["topic", "token", "compare", "side", "lo", "hi", "wmode"].some(k => k in change)) {
     lotoHoverId = null;
@@ -171,8 +180,8 @@ async function refresh(recover = true) {
   try {
     const response = await apiGet("/api/view?" + q, { signal: request.signal });
     if (!response.ok) {
-      if (response.status === 400 && recover && (state.inspect || state.exclude || state.author || state.target || state.user)) {
-        Object.assign(state, { inspect: "", exclude: "", author: "", target: "", user: "" });
+      if (response.status === 400 && recover && (state.inspect || state.exclude || state.threads || state.author || state.target || state.user)) {
+        Object.assign(state, { inspect: "", exclude: "", threads: "", author: "", target: "", user: "" });
         return refresh(false);
       }
       throw Error("查询失败 (" + response.status + ")");
@@ -180,7 +189,7 @@ async function refresh(recover = true) {
     const result = await response.json();
     if (reqToken !== serial) return;
     data = result;
-    state = { ...result.state, same: state.same, panel: state.panel, sym: state.sym, mode: state.mode };
+    state = { ...result.state, same: state.same, panel: state.panel, sym: state.sym, mode: state.mode, scale: state.scale };
     loading = false;
     byId("copy-link").disabled = false;
     saveURL();
@@ -412,13 +421,17 @@ function drawTimeline() {
   const flagLabel = state.event === "election" ? "11/3 投票日" : "1/6 事件日";
   label(ctx, ultraCompact ? flagLabel : (state.event === "election" ? "11/3 大选投票日" : "1/6 国会事件日"), eventX, ultraCompact ? 8.5 : 11, ultraCompact ? ACCENT : INK, ultraCompact ? 9.5 : 11, "center", true);
 
-  const common = axisMax(SIDES.flatMap(c => base[c]));
+  const sv = activeScaleView();
+  const useSvTimeline = sv && (state.metric === "comments" || state.metric === "authors");
+  const curSeries = useSvTimeline ? (state.metric === "authors" ? sv.daily_authors : sv.daily_comments) : current;
+  const maxBaseForScale = useSvTimeline ? curSeries : base;
+  const common = axisMax(SIDES.flatMap(c => maxBaseForScale[c]));
   SIDES.forEach((side, row) => {
     const color = COL[side];
     const rowTop = topPad + rowHeight * row;
     const plotTop = rowTop + (ultraCompact ? 4 : (compact ? 20 : 26));
     const baseline = rowTop + rowHeight - (ultraCompact ? 2 : (compact ? 6 : 9));
-    const max = state.same ? common : axisMax(base[side]);
+    const max = state.same ? common : axisMax(maxBaseForScale[side]);
     const y = v => baseline - (baseline - plotTop) * (v / max);
 
     if (ultraCompact) {
@@ -441,10 +454,10 @@ function drawTimeline() {
       if (!ultraCompact) label(ctx, Number.isInteger(t) ? fmt(t) : t.toFixed(1), left - 7, y(t) + 3.5, MUTED, compact ? 10 : 11, "right");
     });
 
-    const maxCur = Math.max(...current[side].filter(v => v !== null));
-    const peakIdx = current[side].indexOf(maxCur);
+    const maxCur = Math.max(...curSeries[side].filter(v => v !== null));
+    const peakIdx = curSeries[side].indexOf(maxCur);
 
-    current[side].forEach((n, i) => {
+    curSeries[side].forEach((n, i) => {
       const bx = x(i) - barWidth / 2;
       const dOff = i - 7;
       const isSymSkipped = symSkip.has(dOff);
@@ -453,26 +466,26 @@ function drawTimeline() {
         label(ctx, ultraCompact ? "缺" : "无记录", x(i), baseline - 3, "#9a9891", ultraCompact ? 8.5 : 9.5, "center");
         return;
       }
-      if (state.topic !== -1 && base[side][i] !== null && base[side][i] > before[side][i]) {
+      if (!useSvTimeline && state.topic !== -1 && base[side][i] !== null && base[side][i] > before[side][i]) {
         outline(ctx, bx, y(base[side][i]), barWidth, baseline - y(base[side][i]), "#dcdad3", []);
       }
-      if (before[side][i] !== context[side][i]) {
+      if (!useSvTimeline && before[side][i] !== context[side][i]) {
         const gy = y(before[side][i]);
         const gh = baseline - gy;
         drawHatchedRect(ctx, bx, gy, barWidth, gh, color);
         outline(ctx, bx, gy, barWidth, gh, color, [3, 2]);
       }
-      if (hasFacets() && context[side][i] > n) {
+      if (!useSvTimeline && hasFacets() && context[side][i] > n) {
         ctx.fillStyle = FAINT[side];
         ctx.fillRect(Math.round(bx), y(context[side][i]), Math.round(barWidth), baseline - y(context[side][i]));
       }
       if (n > 0) {
         const bh = Math.max(2, baseline - y(n));
-        const activeBar = isPhase ? (inPwin && !isSymSkipped) : (hasFacets() || (i >= lo && i <= hi));
+        const activeBar = isPhase ? (inPwin && !isSymSkipped) : ((!useSvTimeline && hasFacets()) || (i >= lo && i <= hi));
         ctx.fillStyle = activeBar ? color : FAINT[side];
         ctx.fillRect(Math.round(bx), baseline - bh, Math.round(barWidth), bh);
       }
-      if (contribution?.[side][i] > 0) {
+      if (!useSvTimeline && contribution?.[side][i] > 0) {
         const bh = Math.max(2, baseline - y(contribution[side][i]));
         ctx.fillStyle = INK;
         ctx.fillRect(x(i) - barWidth * 0.15, baseline - bh, barWidth * 0.3, bh);
@@ -486,12 +499,31 @@ function drawTimeline() {
           const lblSize = compact ? 10 : (isSelectedSingle ? 13.5 : 11);
           const lblY = Math.max(rowTop + (compact ? 11 : 12), y(n) - (compact ? 3 : 6));
           label(ctx, fmt(n), x(i), lblY, isSelectedSingle ? INK : MUTED, lblSize, "center", isSelectedSingle || isPeak);
-          if (isSelectedSingle && before[side][i] !== context[side][i]) {
+          if (!useSvTimeline && isSelectedSingle && before[side][i] !== context[side][i]) {
             label(ctx, "原 " + fmt(before[side][i]), x(i), y(before[side][i]) - 5, MUTED, 10.5, "center");
           }
         }
       }
     });
+
+    // Overlay main-sample baseline contour when viewing expanded/full aggregate scale
+    if (useSvTimeline && base[side]) {
+      ctx.save();
+      ctx.beginPath();
+      let started = false;
+      base[side].forEach((bv, i) => {
+        if (bv === null) return;
+        const px = x(i), py = y(bv);
+        if (!started) { ctx.moveTo(px, py); started = true; }
+        else ctx.lineTo(px, py);
+      });
+      ctx.strokeStyle = INK;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1.3;
+      ctx.setLineDash([3, 3]);
+      ctx.stroke();
+      ctx.restore();
+    }
   });
 
   data.dates.forEach((iso, i) => {
@@ -539,9 +571,9 @@ function renderPeakShift() {
   const notes = [];
   if (state.event === "election" && state.side === "Conservative") {
     if (excludedIds().includes("T-437578cf633627")) {
-      notes.push("该帖同时包含 11/3 与 11/4 的评论，排除时两天同步更新。11/5 缺新闻分享记录，但仍有 1 条样本评论。");
+      notes.push("该帖同时包含 11/3 与 11/4 的评论，排除后两天同步更新；11/5 缺新闻分享记录，但仍有 1 条跨日评论。");
     } else if (state.lo === 0 && state.hi === 0 && !hasEx) {
-      notes.push("讨论最热的一天，是否也是参与人数最多的一天？排除选举人团热帖后，11/3 仍为评论最多日（157 vs 128），但发言人数最高日移至 11/1（99 vs 90）。");
+      notes.push("讨论最激烈的一天，也是参与人数最多的一天吗？点击右侧「排除最热帖试看」检验评论峰值与人数峰值是否同步移动。");
     }
   }
   if (notes.length) {
@@ -569,8 +601,102 @@ function renderPeakShift() {
   card.replaceChildren(tag, body, acts);
 }
 
+function renderScaleBanner() {
+  const banner = byId("scale-banner");
+  if (!banner) return;
+  document.querySelectorAll(".scale-sw-btn").forEach(b => {
+    const on = b.dataset.scale === state.scale;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+  const sv = activeScaleView();
+  if (!sv) { banner.hidden = true; return; }
+  const f = sv.funnel;
+  const info = element("span", "");
+  info.append(
+    element("strong", "", `当前为「${SCALE_LABEL[state.scale]}」预聚合对照视角`),
+    `：${data.event.name}窗口共 ${fmt(f.threads)} 篇匹配帖、${fmt(f.comments)} 条有效评论、${fmt(f.authors)} 位作者（时间线虚线为主样本 8 帖/日参照；单条原句与逐帖排除实验请切回主样本）。`
+  );
+  const backBtn = element("button", "editorial-link", "切回主样本 ↶");
+  backBtn.type = "button";
+  backBtn.onclick = () => commit({ scale: "main" });
+  banner.replaceChildren(info, backBtn);
+  banner.hidden = false;
+}
+
 /* ─── DYNAMIC CONCENTRATION STRIP + REAL-HEADLINE THREAD LEDGER ─── */
 function renderConcentration() {
+  const sv = activeScaleView();
+  if (sv) {
+    document.querySelectorAll(".side-btn").forEach(b => {
+      const on = b.dataset.side === state.side;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    const isSingle = state.lo === state.hi;
+    const isAll15 = state.lo === -7 && state.hi === 7;
+    const dArr = sv.daily_comments[state.side];
+    const aArr = sv.daily_authors[state.side];
+    let totC = 0, totA = 0;
+    for (let d = state.lo; d <= state.hi; d++) totC += dArr[d + 7] || 0;
+    totA = isSingle ? (aArr[state.lo + 7] || 0) : Math.max(...aArr.slice(state.lo + 7, state.hi + 8));
+    text("comment-total", fmt(totC));
+    text("thread-total", isAll15 ? fmt(sv.funnel.threads) : "—");
+    text("author-total", isSingle ? fmt(totA) : "日峰 " + fmt(totA));
+    byId("removed-delta").hidden = true;
+
+    const topScope = (state.lo === 0 && state.hi === 0) ? "event_day" : "all15";
+    const topRows = isSingle && state.lo !== 0
+      ? (sv.daily_top_post[state.side][state.lo + 7] ? [sv.daily_top_post[state.side][state.lo + 7]] : [])
+      : (sv.top5_posts[topScope]?.[state.side] || []);
+    const strip = byId("groups-strip");
+    if (!totC || !topRows.length) {
+      strip.replaceChildren(element("span", "strip-empty", "当前范围暂无评论"));
+    } else {
+      const topSum = topRows.reduce((s, r) => s + r.comments, 0);
+      const restC = Math.max(0, totC - topSum);
+      const sideCls = state.side.toLowerCase();
+      const segs = topRows.map((g, idx) => {
+        const seg = element("div", "strip-seg " + (idx === 0 ? "primary " + sideCls : "secondary-" + Math.min(3, idx + 1)));
+        seg.style.flexGrow = String(g.comments);
+        seg.title = `${g.translation || g.title} · ${fmt(g.comments)} 条（${pct(g.comments, totC)}）`;
+        return seg;
+      });
+      if (restC > 0) {
+        const rest = element("div", "strip-seg rest");
+        rest.style.flexGrow = String(restC);
+        segs.push(rest);
+      }
+      strip.replaceChildren(...segs);
+    }
+    const maxN = Math.max(1, ...topRows.map(g => g.comments));
+    byId("thread-ledger").replaceChildren(...topRows.slice(0, 4).map((g, idx) => {
+      const row = element("div", "ledger-row" + (idx === 0 ? " active" : ""));
+      const bar = element("span", "ledger-bar");
+      const fill = element("i", state.side.toLowerCase());
+      fill.style.width = Math.max(4, (100 * g.comments / maxN)) + "%";
+      bar.append(fill);
+      row.append(element("span", "ledger-rank", String(idx + 1)), element("span", "ledger-title", g.translation || g.title), bar, element("span", "ledger-count", fmt(g.comments)));
+      return row;
+    }));
+    byId("thread-ledger").hidden = !topRows.length;
+    const p0 = topRows[0] || null;
+    detailPost = p0 ? { ...p0, side: state.side } : null;
+    text("lead-post-status", `${SCALE_LABEL[state.scale]}最热帖`);
+    text("hot-topic", p0 ? topicName(p0.topic) : "当前无样本");
+    text("lead-post-origin", p0?.domain || "");
+    byId("lead-post-title").textContent = p0 ? (p0.translation || p0.title) : "当前条件下无匹配帖子";
+    byId("lead-post-title").disabled = !p0;
+    const cnEl = byId("lead-post-cn");
+    if (p0?.translation) { cnEl.textContent = "英文原文：" + p0.title; cnEl.hidden = false; }
+    else cnEl.hidden = true;
+    byId("toggle").textContent = "切回主样本以逐帖排除";
+    byId("toggle").disabled = true;
+    byId("restore-excluded").hidden = true;
+    text("show-posts", "查看聚合规模说明");
+    return;
+  }
+
   const counts = data.counts[state.side];
   const selected = data.selected;
   const exList = data.excluded_list || (data.excluded ? [data.excluded] : []);
@@ -697,19 +823,18 @@ function renderConcentration() {
 
   const titleBtn = byId("lead-post-title");
   const cnLine = byId("lead-post-cn");
-  const alreadyTranslatedInLedger = !!(detailPost?.translation && (
-    displayList.some(g => g.id === detailPost.id) || rmHereList.slice(0, 2).some(g => g.id === detailPost.id)
-  ));
   if (detailPost) {
-    titleBtn.textContent = "“" + detailPost.title + "”";
-    titleBtn.title = detailPost.title;
-    titleBtn.disabled = false;
-    if (detailPost.translation && !alreadyTranslatedInLedger) {
-      cnLine.textContent = detailPost.translation;
+    if (detailPost.translation) {
+      titleBtn.textContent = detailPost.translation;
+      titleBtn.title = detailPost.title;
+      cnLine.textContent = "英文原文：" + detailPost.title;
       cnLine.hidden = false;
     } else {
+      titleBtn.textContent = detailPost.title;
+      titleBtn.title = detailPost.title;
       cnLine.hidden = true;
     }
+    titleBtn.disabled = false;
   } else {
     titleBtn.textContent = "当前条件下无匹配帖子";
     titleBtn.disabled = true;
@@ -750,14 +875,21 @@ function renderLeadCopy() {
 
   let kicker = "", headline = "", standfirst = "", heroFig = "—", heroNote = "";
 
+  const sv = activeScaleView();
   if (state.panel === "words") {
     const loto = data.text_analysis?.loto;
     const scopeTopic = state.topic >= 0 ? "“" + topicName(state.topic) + "”" : "全部话题";
-    kicker = "LANGUAGE & SENSITIVITY · " + (state.topic >= 0 ? topicName(state.topic) : "全话题");
-    if (loto && loto.flip_count === 1 && !state.exclude && state.wmode === "comment") {
+    kicker = "语言与敏感性 · " + (state.topic >= 0 ? topicName(state.topic) : "全话题");
+    if (sv && state.event === "capitol" && sv.capitol_t2_words) {
+      const tw = sv.capitol_t2_words;
+      headline = `${SCALE_LABEL[state.scale]}下，election 高于 term（${rate(tw.election.comment)} vs ${rate(tw.term.comment)}）`;
+      standfirst = `国会与弹劾议题保守派共 ${fmt(tw.n_threads)} 篇帖、${fmt(tw.n_comments)} 条评论；麦康奈尔帖占 term 命中的 ${tw.mcconnell_term_share_pct.toFixed(1)}%。`;
+      heroFig = `${rate(tw.term.comment)} / ${rate(tw.election.comment)}`;
+      heroNote = "term 与 election 每千条评论频率（当前聚合规模）";
+    } else if (loto && loto.flip_count === 1 && !state.exclude && state.wmode === "comment") {
       const f = loto.threads.find(t => t.flipped);
       headline = `一篇帖子改变了 ${loto.word_a} 与 ${loto.word_b} 的排名`;
-      standfirst = `在${SIDE_CN[loto.side]}社区${scopeTopic}的 ${loto.total_threads} 篇样本帖中，逐帖排除后只有 ${f.translation || f.title.slice(0, 28)} 会令 ${loto.word_b} 超过 ${loto.word_a}。`;
+      standfirst = `在${SIDE_CN[loto.side]}社区${scopeTopic}的 ${loto.total_threads} 篇样本帖中，逐帖排除后只有「${f.translation || f.title.slice(0, 28)}」会令 ${loto.word_b} 超过 ${loto.word_a}。`;
       heroFig = `${loto.flip_count} / ${loto.total_threads}`;
       heroNote = "仅 1 篇帖子单独排除会导致两词排名反转";
     } else if (loto && state.wmode !== "comment" && !state.exclude) {
@@ -796,7 +928,7 @@ function renderLeadCopy() {
       heroNote = "达到入榜门槛的单词数";
     }
   } else if (state.panel === "phase") {
-    kicker = "BEFORE & AFTER · ALIGNED EVENTS";
+    kicker = "双事件前后对照 · 议题迁移";
     const rob = data.phase_robustness || [];
     const el = rob.find(r => r.event === "election")?.sides?.[state.side];
     const cap = rob.find(r => r.event === "capitol")?.sides?.[state.side];
@@ -815,12 +947,30 @@ function renderLeadCopy() {
       heroNote = "当前对照窗口";
     }
   } else if (state.panel === "replies") {
-    const d = data.network?.cross_event_dyads;
-    kicker = "CROSS-TALK · DIRECT REPLIES";
+    const svEl = state.scale !== "main" ? meta?.sampling_sensitivity?.scale_views?.[state.scale]?.election?.cross_by_min_history?.[String(state.min_history)] : null;
+    const svCa = state.scale !== "main" ? meta?.sampling_sensitivity?.scale_views?.[state.scale]?.capitol?.cross_by_min_history?.[String(state.min_history)] : null;
+    const d = (svEl && svCa) ? { election: svEl.Liberal, capitol: svCa.Liberal } : data.network?.cross_event_dyads;
+    kicker = "跨社区直接回复 · 参与范围";
     if (d?.election && d?.capitol) {
-      headline = "两次事件的跨组回复数相近，参与范围却不同";
-      standfirst = `自由派社区（占比 ≥${Math.round(state.threshold * 100)}%，历史 ≥${state.min_history} 条）：大选 ${d.election.cross} 条来自 ${d.election.people_pairs} 对用户/${d.election.threads} 帖，国会事件 ${d.capitol.cross} 条来自 ${d.capitol.people_pairs} 对用户/${d.capitol.threads} 帖。`;
-      heroFig = `${d.election.people_pairs} vs ${d.capitol.people_pairs}`;
+      const eC = d.election.cross, cC = d.capitol.cross;
+      const eP = d.election.people_pairs ?? d.election.pairs ?? 0;
+      const cP = d.capitol.people_pairs ?? d.capitol.pairs ?? 0;
+      const eT = d.election.threads, cT = d.capitol.threads;
+      const isClose = eC > 0 && cC > 0 && Math.abs(eC - cC) <= 2 && Math.max(eC, cC) / Math.min(eC, cC) <= 1.25;
+      if (eC === 0 && cC === 0) {
+        headline = `历史门槛提至 ≥${state.min_history} 条后，两次事件跨组回复均归零`;
+      } else if (eC === 0) {
+        headline = `历史 ≥${state.min_history} 条时，大选跨组回复归零，国会事件仍有 ${cC} 条`;
+      } else if (cC === 0) {
+        headline = `历史 ≥${state.min_history} 条时，国会跨组回复归零，大选仍有 ${eC} 条`;
+      } else if (isClose) {
+        headline = "两次事件的跨组回复数相近，参与范围却不同";
+      } else {
+        headline = `历史 ≥${state.min_history} 条时，大选跨组回复为 ${eC} 条，国会事件为 ${cC} 条`;
+      }
+      standfirst = `${SCALE_LABEL[state.scale]} · 自由派社区（占比 ≥${Math.round(sv ? 80 : state.threshold * 100)}%，历史 ≥${state.min_history} 条）：大选 ${eC} 条来自 ${eP} 对用户/${eT} 帖，国会事件 ${cC} 条来自 ${cP} 对用户/${cT} 帖。`
+        + (svCa ? ` 保守派社区：大选 ${svEl.Conservative.cross}/${fmt(svEl.Conservative.eligible)}，国会 ${svCa.Conservative.cross}/${fmt(svCa.Conservative.eligible)}。` : "");
+      heroFig = `${eP} vs ${cP}`;
       heroNote = "大选与国会事件的跨组用户对数（自由派社区）";
     } else {
       const n = data.network;
@@ -834,7 +984,7 @@ function renderLeadCopy() {
     const diffPP = (ds.liberal_shares && ds.conservative_shares)
       ? Math.abs(100 * ds.liberal_shared_posts / ds.liberal_shares - 100 * ds.conservative_shared_posts / ds.conservative_shares)
       : null;
-    kicker = "MEDIA SOURCES & TOPIC SPACE · " + (state.event === "election" ? "2020 U.S. ELECTION" : "2021 CAPITOL ATTACK");
+    kicker = "媒体来源与主题空间 · " + (state.event === "election" ? "2020 美国大选" : "2021 国会大厦事件");
     const both = ds.liberal_shares > 0 && ds.conservative_shares > 0;
     headline = state.domain ? "查看来自 " + state.domain + " 的讨论"
       : both ? `两边都分享的 ${fmt(ds.overlap_domains)} 个来源，各占多少？` : "当前范围缺少双边分享记录";
@@ -843,9 +993,31 @@ function renderLeadCopy() {
       : `自由派社区分享 ${fmt(ds.liberal_shares)} 篇，保守派社区分享 ${fmt(ds.conservative_shares)} 篇。`;
     heroFig = both ? `${(ds.jaccard * 100).toFixed(1)}%` : "—";
     heroNote = both ? `集合重合度（理论上限 ${(ds.jaccard_upper_bound * 100).toFixed(1)}%）` : "双边分享不足";
+  } else if (sv) {
+    kicker = (state.event === "election" ? "2020 美国大选" : "2021 国会大厦事件") + " · " + SCALE_LABEL[state.scale];
+    const dArr = sv.daily_comments[state.side];
+    const aArr = sv.daily_authors[state.side];
+    let totC = 0;
+    for (let d = state.lo; d <= state.hi; d++) totC += dArr[d + 7] || 0;
+    const peakCVal = Math.max(...dArr);
+    const peakCDay = dArr.indexOf(peakCVal) - 7;
+    const peakAVal = Math.max(...aArr);
+    const peakADay = aArr.indexOf(peakAVal) - 7;
+    if (single && sv.daily_top_post[state.side][state.lo + 7]) {
+      const tp = sv.daily_top_post[state.side][state.lo + 7];
+      headline = `${SCALE_LABEL[state.scale]}：${when}${sideCN}最热帖占 ${tp.share_pct.toFixed(1)}%`;
+      standfirst = `全窗评论峰为 ${shortDate(peakCDay)}（${fmt(peakCVal)} 条），发言人数峰为 ${shortDate(peakADay)}（${fmt(peakAVal)} 人）；当日共 ${fmt(totC)} 条评论、${fmt(aArr[state.lo + 7])} 人发言。`;
+      heroFig = tp.share_pct.toFixed(1) + "%";
+      heroNote = `${when}最热单帖占比（${fmt(tp.comments)} / ${fmt(totC)} 条）`;
+    } else {
+      headline = `${SCALE_LABEL[state.scale]}：${when}${sideCN}共 ${fmt(totC)} 条有效评论`;
+      standfirst = `全窗评论峰为 ${shortDate(peakCDay)}（${fmt(peakCVal)} 条），发言人数峰为 ${shortDate(peakADay)}（${fmt(peakAVal)} 人）。可切回主样本逐帖排除或阅读原句。`;
+      heroFig = fmt(totC);
+      heroNote = `${SCALE_LABEL[state.scale]}下${sideCN}评论总数`;
+    }
   } else {
     const pk = data.overview_peaks;
-    kicker = (state.event === "election" ? "2020 U.S. ELECTION" : "2021 CAPITOL ATTACK") + " · " + (single ? data.dates[state.lo + 7].replaceAll("-", ".") : "15-DAY WINDOW");
+    kicker = (state.event === "election" ? "2020 美国大选" : "2021 国会大厦事件") + " · " + (single ? data.dates[state.lo + 7].replaceAll("-", ".") : "15 天观察窗");
     if (showRemoved && rmHereTotal > 0 && data.before_total > 0) {
       const drop = (100 * rmHereTotal / data.before_total).toFixed(1);
       if (state.event === "election" && state.side === "Conservative" && excludedIds().includes("T-437578cf633627") && pk?.shifted_authors) {
@@ -1036,7 +1208,8 @@ function renderLoto() {
   // 3-mode weighting summary strip
   const [baseCA, baseCB] = loto.weighted_modes.comment;
   const baseOrder = baseCA > baseCB ? 1 : (baseCB > baseCA ? -1 : 0);
-  wmStrip.replaceChildren(
+  const sv = activeScaleView();
+  const wmNodes = [
     element("span", "dim", "三种等权口径："),
     ...["comment", "author", "thread"].map(m => {
       const pair = isActuallyExcluded ? loto.after_weighted_modes[m] : loto.weighted_modes[m];
@@ -1049,7 +1222,12 @@ function renderLoto() {
       b.onclick = () => commit({ wmode: m });
       return b;
     })
-  );
+  ];
+  if (sv && state.event === "capitol" && sv.capitol_t2_words) {
+    const tw = sv.capitol_t2_words;
+    wmNodes.push(element("span", "dim", `｜${SCALE_LABEL[state.scale]}（${fmt(tw.n_comments)} 条）：term ${rate(tw.term.comment)}/${rate(tw.term.author)}/${rate(tw.term.thread)} vs election ${rate(tw.election.comment)}/${rate(tw.election.author)}/${rate(tw.election.thread)}`));
+  }
+  wmStrip.replaceChildren(...wmNodes);
 
   // Dot grid
   text("loto-grid-title", `${loto.total_threads} 次单帖排除的结果`);
@@ -1105,8 +1283,13 @@ function renderLoto() {
   const info = data.text_analysis;
   const otherN = info.sizes[otherSide];
   let ctxText = "";
-  if (state.event === "capitol" && state.topic === 2 && loto.word_a === "term" && loto.side === "Conservative") {
-    const pinCount = (info.pinned?.word === "term" ? info.pinned.counts[0] : (info.rows.find(r => r.word === "term")?.counts[0] ?? 3));
+  const pinCount = (info.pinned?.word === "term" ? info.pinned.counts[0] : (info.rows.find(r => r.word === "term")?.counts[0] ?? 0));
+  const isCanonicalUnfiltered = (
+    state.event === "capitol" && state.topic === 2 && loto.word_a === "term" && loto.side === "Conservative"
+    && state.lo === -7 && state.hi === 7 && !state.exclude && !state.sentiment && !state.domain && !state.threads
+    && pinCount === 3
+  );
+  if (isCanonicalUnfiltered) {
     ctxText = `自由派社区的 ${fmt(otherN)} 条评论中，term 仅命中 ${pinCount} 条，分别出现在 long-term、the term parent 和 second Trump term 中。`;
   } else {
     const rowA = (info.pinned?.word === loto.word_a ? info.pinned : info.rows.find(r => r.word === loto.word_a));
@@ -1139,6 +1322,29 @@ function topicBar(value, original, side, max) {
 }
 
 function renderTopics() {
+  const sv = activeScaleView();
+  if (sv && state.panel === "overview") {
+    const scopeKey = (state.lo === 0 && state.hi === 0) ? "event_day" : "all15";
+    const tMap = sv.topics_comments[scopeKey] || {};
+    const svRows = Object.entries(tMap).map(([idStr, vals]) => ({
+      id: Number(idStr), name: topicName(Number(idStr)),
+      Liberal: vals.Liberal || 0, Conservative: vals.Conservative || 0,
+      Liberal_before: vals.Liberal || 0, Conservative_before: vals.Conservative || 0,
+    })).sort((a, b) => (b.Liberal + b.Conservative) - (a.Liberal + a.Conservative) || a.id - b.id).slice(0, 6);
+    const max = axisMax(svRows.flatMap(t => [t.Liberal, t.Conservative]));
+    byId("topic-rows").replaceChildren(...svRows.map(t => {
+      const row = element("div", "topic-row");
+      row.setAttribute("role", "row");
+      row.append(element("span", "topic-name", t.name), topicBar(t.Liberal, t.Liberal, "Liberal", max), topicBar(t.Conservative, t.Conservative, "Conservative", max));
+      return row;
+    }));
+    const totL = Object.values(tMap).reduce((s, v) => s + (v.Liberal || 0), 0);
+    const totC = Object.values(tMap).reduce((s, v) => s + (v.Conservative || 0), 0);
+    SIDES.forEach(c => text(c.toLowerCase() + "-sample", fmt(c === "Liberal" ? totL : totC) + " 条"));
+    text("topic-note", `${SCALE_LABEL[state.scale]}（${scopeKey === "event_day" ? "事件日" : "全 15 日"}聚合）· 两列同尺度`);
+    return;
+  }
+
   const activeTopics = data.topics.filter(t => t.Liberal_before + t.Conservative_before > 0);
   const baseRows = activeTopics.length ? activeTopics : data.topics;
   const rows = baseRows.slice(0, 6);
@@ -1396,7 +1602,90 @@ function renderPhase() {
   }));
 }
 
-/* ─── DESK 02 SECONDARY: EMOTION & DUMBBELL ─── */
+/* ─── DESK 02 SECONDARY: DUAL-MODEL DIVERGENCE, EMOTION & DUMBBELL ─── */
+function renderEmotionDivergence() {
+  const host = byId("emotion-divergence-wrap");
+  if (!host) return;
+  const div = data.text_analysis?.emotion_divergence;
+  if (!div || !div.models) { host.replaceChildren(); host.hidden = true; return; }
+  const vm = div.models.vader, rm = div.models.roberta;
+  if (vm.diff_pp === null || rm.diff_pp === null) {
+    host.hidden = false;
+    host.replaceChildren(element("div", "emotion-div-head", "当前范围缺少双边评论，暂无法计算两社区负面占比差值。"));
+    return;
+  }
+  host.hidden = false;
+  const head = element("div", "emotion-div-head");
+  const titleSpan = element("span", "");
+  titleSpan.append(element("strong", "", "双模型结论对照："), "保守派 − 自由派 负面标签占比差（百分点）");
+  const badge = element("span", "div-badge" + (div.opposite_sign ? "" : " ok"),
+    div.opposite_sign ? "两模型结论方向相反" : `模型分歧 ${fmt(div.disagreement_count)}/${fmt(div.total_comments)} 条`);
+  head.append(titleSpan, badge);
+
+  const W = 540, H = 96, padL = 104, padR = 66, topY = 18, rowH = 30;
+  const plotW = W - padL - padR;
+  const maxAbs = Math.max(12, Math.ceil(Math.max(
+    Math.abs(vm.diff_pp), Math.abs(rm.diff_pp),
+    Math.abs(vm.before_diff_pp ?? 0), Math.abs(rm.before_diff_pp ?? 0)
+  ) / 5) * 5);
+  const zeroX = padL + plotW / 2;
+  const xOf = v => zeroX + (v / maxAbs) * (plotW / 2);
+
+  const svg = svgEl("svg", { class: "emotion-div-svg", viewBox: `0 0 ${W} ${H}` });
+  svg.append(
+    svgEl("text", { x: padL, y: 11, "text-anchor": "start", fill: BLUE, "font-size": 9.5, "font-weight": 600 }, "← 自由派负面更多"),
+    svgEl("text", { x: padL + plotW, y: 11, "text-anchor": "end", fill: RED, "font-size": 9.5, "font-weight": 600 }, "保守派负面更多 →"),
+    svgEl("line", { x1: xOf(-maxAbs), y1: topY, x2: xOf(-maxAbs), y2: H - 14, stroke: "#eceae4", "stroke-width": 0.8 }),
+    svgEl("line", { x1: xOf(maxAbs), y1: topY, x2: xOf(maxAbs), y2: H - 14, stroke: "#eceae4", "stroke-width": 0.8 }),
+    svgEl("line", { x1: zeroX, y1: topY - 2, x2: zeroX, y2: H - 12, stroke: INK, "stroke-width": 1.2 }),
+    svgEl("text", { x: zeroX, y: H - 2, "text-anchor": "middle", fill: MUTED, "font-size": 9 }, "0"),
+    svgEl("text", { x: padL, y: H - 2, "text-anchor": "start", fill: MUTED, "font-size": 9 }, `−${maxAbs}pp`),
+    svgEl("text", { x: padL + plotW, y: H - 2, "text-anchor": "end", fill: MUTED, "font-size": 9 }, `+${maxAbs}pp`)
+  );
+
+  [["VADER", vm, 0], ["RoBERTa", rm, 1]].forEach(([lbl, m, idx]) => {
+    const cy = topY + 14 + idx * rowH;
+    const xEnd = xOf(m.diff_pp);
+    const barX = Math.min(zeroX, xEnd);
+    const barW = Math.max(2, Math.abs(xEnd - zeroX));
+    const fill = m.diff_pp >= 0 ? RED : BLUE;
+    const g = svgEl("g", { class: "div-bar-row", role: "button", tabindex: "0" });
+    g.append(
+      svgEl("rect", { class: "div-hit", x: 0, y: cy - 13, width: W, height: 26, fill: "transparent" }),
+      svgEl("text", { x: padL - 8, y: cy + 4, "text-anchor": "end", fill: INK, "font-size": 11.5, "font-weight": state.sm === lbl.toLowerCase() ? 700 : 500 }, lbl),
+      svgEl("rect", { x: barX.toFixed(1), y: cy - 7, width: barW.toFixed(1), height: 14, fill, opacity: "0.88" })
+    );
+    if (state.exclude && m.before_diff_pp !== null && Math.abs(m.before_diff_pp - m.diff_pp) > 0.05) {
+      const bx = xOf(m.before_diff_pp);
+      g.append(svgEl("circle", { cx: bx.toFixed(1), cy, r: 4, fill: "#ffffff", stroke: fill, "stroke-width": 1.6 }));
+    }
+    const valTxt = `${m.diff_pp >= 0 ? "+" : ""}${m.diff_pp.toFixed(1)}pp`;
+    const tx = padL + plotW + 6;
+    g.append(svgEl("text", { x: tx, y: cy + 4, "text-anchor": "start", fill, "font-size": 11.5, "font-weight": 700 }, valTxt));
+    const tip = `${lbl} 自动负面标签占比\n自由派 ${m.lib_neg_pct.toFixed(1)}%（n=${fmt(m.lib_n)}）· 保守派 ${m.con_neg_pct.toFixed(1)}%（n=${fmt(m.con_n)}）\n差值（保守 − 自由）：${valTxt}`
+      + (state.exclude && m.before_diff_pp !== null ? `\n排除热帖前差值：${m.before_diff_pp >= 0 ? "+" : ""}${m.before_diff_pp.toFixed(1)}pp（空心圆）` : "")
+      + "\n点击查看模型分歧原句";
+    g.addEventListener("pointermove", ev => tooltip(ev, tip));
+    g.addEventListener("pointerleave", hideTip);
+    g.onclick = () => { hideTip(); showToneDisagreements(); };
+    g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); g.onclick(); } });
+    svg.append(g);
+  });
+
+  const footBits = [];
+  const capLoto = meta?.sentiment_comparison?.model_divergence?.capitol_t2_detail?.loto_conservative;
+  if (state.event === "capitol" && state.topic === 2 && !state.threads && !state.domain && state.lo === -7 && state.hi === 7 && capLoto) {
+    footBits.push(`18 次逐帖排除：VADER 全为负（${capLoto.vader.min_diff_pp.toFixed(1)} 至 ${capLoto.vader.max_diff_pp.toFixed(1)}pp），RoBERTa 全为正（+${capLoto.roberta.min_diff_pp.toFixed(1)} 至 +${capLoto.roberta.max_diff_pp.toFixed(1)}pp）；盲标子集 38 条人工负面率自由 45.5% vs 保守 68.8%。`);
+  } else if (div.opposite_sign) {
+    footBits.push("同一批评论仅更换情感模型，两社区负面占比的高低方向即发生反转；点击条形可对照分歧原句。");
+  } else {
+    footBits.push("点击任意模型条形可查看当前范围内两模型判断存在分歧的原句与复核标签。");
+  }
+  const foot = element("p", "panel-note", footBits.join(" "));
+  foot.style.marginTop = "4px";
+  host.replaceChildren(head, svg, foot);
+}
+
 function renderEmotion() {
   document.querySelectorAll(".sm-btn").forEach(b => {
     const on = b.dataset.sm === state.sm;
@@ -1413,19 +1702,25 @@ function renderEmotion() {
     const posP = (activeM.by_class.positive.precision_all * 100).toFixed(1);
     const mf1 = activeM.macro_f1_clear.toFixed(3);
     const extra = otherM ? `（对照 ${otherKey === "roberta" ? "RoBERTa" : "VADER"} 一致率 ${(otherM.exact_agreement_rate * 100).toFixed(1)}%、Macro-F1 ${otherM.macro_f1_clear.toFixed(3)}）` : "";
-    text("tone-audit", `${activeM.total} 条盲标分层复核 · ${smLabel()} 精确一致率 ${ex}%（加权 ${wex}%）、清晰三类 Macro-F1 ${mf1}、自动正面精确率 ${posP}%${extra}。`);
+    text("tone-audit", `${activeM.total} 条单人盲标分层复核 · ${smLabel()} 精确一致率 ${ex}%（轮询加权 ${wex}%）、清晰三类 Macro-F1 ${mf1}、自动正面精确率 ${posP}%${extra}。`);
   } else {
     const reviewed = meta?.sentiment_audit?.by_vader_class?.positive;
     text("tone-audit", reviewed?.n
       ? `分层复核的 ${reviewed.n} 条自动正面评论中，${reviewed.agree} 条与复核结果一致。选择色块可核对原句。`
       : "选择色块可核对原句。");
   }
-  byId("tone-disagree-btn").hidden = !(meta?.sentiment_comparison?.review_cases?.length);
+  byId("tone-disagree-btn").hidden = !(meta?.sentiment_comparison?.review_cases?.length || data.text_analysis?.emotion_divergence?.disagreement_count);
   text("emotion-trend-title", `15 日逐日负面情绪占比（${smLabel()}）`);
+  renderEmotionDivergence();
 
+  const sv = activeScaleView();
   const emotion = data.text_analysis.emotion;
   byId("emotion-rows").replaceChildren(...SIDES.map(side => {
-    const e = emotion[side], row = element("div", "emotion-row");
+    const svSent = (sv && state.sm === "vader")
+      ? (state.event === "capitol" && state.topic === 2 ? sv.vader_sentiment.capitol_t2?.[side] : sv.vader_sentiment.all15?.[side])
+      : null;
+    const e = svSent ? { n: svSent.n, counts: [svSent.neg, svSent.neu, svSent.pos] } : emotion[side];
+    const row = element("div", "emotion-row");
     const sideTag = element("span", "emotion-side");
     sideTag.append(element("i", "legend-dot " + side.toLowerCase()), sideFull(side));
     row.append(sideTag);
@@ -1442,7 +1737,7 @@ function renderEmotion() {
       bar.append(b);
     });
     if (!e.n) bar.append(element("span", "dim", "暂无样本"));
-    row.append(bar, element("span", "emotion-n", fmt(e.n) + " 条"));
+    row.append(bar, element("span", "emotion-n", fmt(e.n) + " 条" + (svSent ? "*" : "")));
     return row;
   }));
 
@@ -1673,8 +1968,17 @@ function renderWordContext() {
 
 /* ─── DESK 04: CROSS-TALK DOT STRIP, SENSITIVITY, GRAPH & TRANSCRIPT ─── */
 function renderCrossHero() {
-  const dyads = data.network?.cross_event_dyads;
-  const mat = data.network?.min_history_matrix || [];
+  const svElAll = state.scale !== "main" ? meta?.sampling_sensitivity?.scale_views?.[state.scale]?.election?.cross_by_min_history : null;
+  const svCaAll = state.scale !== "main" ? meta?.sampling_sensitivity?.scale_views?.[state.scale]?.capitol?.cross_by_min_history : null;
+  const dyads = (svElAll && svCaAll)
+    ? {
+        election: { ...svElAll[String(state.min_history)].Liberal, people_pairs: svElAll[String(state.min_history)].Liberal.pairs, pair_sizes: [], top_pair: null, _con: svElAll[String(state.min_history)].Conservative },
+        capitol: { ...svCaAll[String(state.min_history)].Liberal, people_pairs: svCaAll[String(state.min_history)].Liberal.pairs, pair_sizes: [], top_pair: null, _con: svCaAll[String(state.min_history)].Conservative },
+      }
+    : data.network?.cross_event_dyads;
+  const mat = (svElAll && svCaAll)
+    ? [3, 5, 6, 10, 20].map(c => ({ cutoff: c, election: svElAll[String(c)].Liberal, capitol: svCaAll[String(c)].Liberal }))
+    : (data.network?.min_history_matrix || []);
   const stripHost = byId("cross-dot-strip");
   const tblHost = byId("min-history-table");
   const reasonStrip = byId("cross-reason-strip");
@@ -1696,7 +2000,11 @@ function renderCrossHero() {
     const right = element("div");
     const dots = element("div", "cross-dots-wrap");
     if (!d.pair_sizes.length) {
-      dots.append(element("span", "dim", "当前阈值下无跨组回复"));
+      if (d._con) {
+        dots.append(element("span", "dim", `自由派跨组 ${d.cross}/${d.eligible}（${d.people_pairs} 对 / ${d.threads} 帖） · 保守派跨组 ${d._con.cross}/${fmt(d._con.eligible)}（${d._con.pairs} 对）`));
+      } else {
+        dots.append(element("span", "dim", "当前阈值下无跨组回复"));
+      }
     } else {
       d.pair_sizes.forEach((sz, idx) => {
         for (let k = 0; k < sz; k++) {
@@ -1747,12 +2055,16 @@ function renderCrossHero() {
   tbl.append(tbd);
   tblHost.replaceChildren(tbl);
 
-  // Reason strip
   const r5 = mat.find(r => r.cutoff === 5);
   const r6 = mat.find(r => r.cutoff === 6);
+  const curRow = mat.find(r => r.cutoff === state.min_history);
   let reasonTxt = "";
-  if (r5 && r6 && r5.election.cross - r6.election.cross >= 5) {
-    reasonTxt = `大选中最活跃的一对用户，有一人只有 5 条历史发言。最低要求从 5 条调至 6 条后，这对用户的 ${r5.election.cross - r6.election.cross} 条回复一起退出统计。`;
+  if (state.min_history === 5 && r5 && r6 && r5.election.cross - r6.election.cross >= 5) {
+    reasonTxt = `大选中最活跃的一对用户，有一人历史发言恰好 5 条。若将最低要求从 5 条调至 6 条，大选跨组回复将减少 ${r5.election.cross - r6.election.cross} 条。`;
+  } else if (state.min_history === 6 && r5 && r6 && r5.election.cross - r6.election.cross >= 5) {
+    reasonTxt = `相比 ≥5 条，门槛提至 ≥6 条后大选最活跃那对用户退出统计（减少 ${r5.election.cross - r6.election.cross} 条），大选降至 ${r6.election.cross} 条，国会为 ${r6.capitol.cross} 条。`;
+  } else if (curRow && state.min_history >= 10) {
+    reasonTxt = `在历史 ≥${state.min_history} 条的较严格门槛下，大选自由派跨组回复为 ${curRow.election.cross}/${curRow.election.eligible} 条，国会事件为 ${curRow.capitol.cross}/${curRow.capitol.eligible} 条。`;
   } else {
     reasonTxt = `当前阈值：历史占比 ≥${Math.round(state.threshold * 100)}%，双方最低历史发言 ≥${state.min_history} 条。点击右侧表格任意行即可实时重算。`;
   }
@@ -1760,7 +2072,7 @@ function renderCrossHero() {
   jumpBtn.type = "button";
   jumpBtn.onclick = () => commit({ min_history: state.min_history === 6 ? 5 : 6, author: "", target: "", user: "", inspect: "" });
   reasonStrip.hidden = false;
-  reasonStrip.replaceChildren(element("span", "callout-tag", "变化原因"), element("span", "callout-body", reasonTxt), jumpBtn);
+  reasonStrip.replaceChildren(element("span", "callout-tag", "门槛影响"), element("span", "callout-body", reasonTxt), jumpBtn);
 }
 
 function renderNetworkGraph() {
@@ -1901,13 +2213,15 @@ function renderNetwork() {
   byId("min-history").value = String(state.min_history);
   renderCrossHero();
 
+  const sv = activeScaleView();
+  const svCross = sv?.cross_by_min_history?.[String(state.min_history)];
   byId("network-communities").replaceChildren(...SIDES.map(side => {
-    const c = n.communities[side];
+    const c = svCross ? svCross[side] : n.communities[side];
     const isSel = state.location === side;
     const b = element("button", "network-community" + (isSel ? " selected" : ""));
     b.type = "button";
     b.dataset.location = side;
-    const ratio = c.eligible ? c.cross + " / " + c.eligible : "—";
+    const ratio = c.eligible ? c.cross + " / " + fmt(c.eligible) : "—";
     const labelSpan = element("span", "");
     labelSpan.append(element("i", "legend-dot " + side.toLowerCase()), "发生在" + sideFull(side) + (isSel ? "（已选）" : ""));
     b.append(
@@ -1915,8 +2229,8 @@ function renderNetwork() {
       element("strong", "", ratio),
       element("small", "", "跨派占比 " + pct(c.cross, c.eligible) + (c.eligible > 0 && c.eligible < 50 ? " · 样本较少" : ""))
     );
-    b.title = "点击筛选发生在该社区的直接回复（再次点击取消）\n跨派 " + c.cross + " / 可判定 " + c.eligible + "（历史抽样 " + c.sampled + "/" + c.all + "）";
-    b.onclick = () => facetCommit({ location: isSel ? "" : side, side, author: "", target: "", user: "" });
+    b.title = svCross ? `${SCALE_LABEL[state.scale]}预聚合结果（固定占比 ≥80%）` : ("点击筛选发生在该社区的直接回复（再次点击取消）\n跨派 " + c.cross + " / 可判定 " + c.eligible + "（历史抽样 " + c.sampled + "/" + c.all + "）");
+    b.onclick = () => { if (!svCross) facetCommit({ location: isSel ? "" : side, side, author: "", target: "", user: "" }); };
     return b;
   }));
 
@@ -1926,16 +2240,18 @@ function renderNetwork() {
     s.append(element("i", "legend-dot " + side.toLowerCase()), SIDE_CN[side]);
     return s;
   };
+  const svMatrix = svCross?.matrix || n.matrix;
   grid.append(element("span", "matrix-axis", "发出方 ↓ / 被回复 →"), mkSideLabel("Liberal"), mkSideLabel("Conservative"));
   SIDES.forEach((a, i) => {
     grid.append(mkSideLabel(a));
     SIDES.forEach((b, j) => {
       const dir = a + ">" + b;
-      const btn = element("button", "matrix-cell" + (i !== j ? " cross" : "") + (state.direction === dir ? " selected" : ""), String(n.matrix[i][j]));
+      const val = svMatrix[i][j];
+      const btn = element("button", "matrix-cell" + (i !== j ? " cross" : "") + (state.direction === dir ? " selected" : ""), String(val));
       btn.type = "button";
-      btn.title = directionName(dir) + " · " + n.matrix[i][j] + " 条";
+      btn.title = svCross ? `${SCALE_LABEL[state.scale]} · ${directionName(dir)} · ${fmt(val)} 条` : (directionName(dir) + " · " + val + " 条");
       btn.setAttribute("aria-label", btn.title);
-      btn.onclick = () => facetCommit({ direction: state.direction === dir ? "" : dir, author: "", target: "", user: "" });
+      btn.onclick = () => { if (!svCross) facetCommit({ direction: state.direction === dir ? "" : dir, author: "", target: "", user: "" }); };
       grid.append(btn);
     });
   });
@@ -2119,14 +2435,32 @@ function renderMediaHero() {
   );
 
   const mr = meta?.media_robustness?.events?.[state.event];
-  const fullWindow = state.lo === -7 && state.hi === 7 && state.topic === -1;
-  let permTxt = `Jaccard 集合重合度 ${(st.jaccard * 100).toFixed(1)}%（按两边来源数量算，理论上限仅 ${(st.jaccard_upper_bound * 100).toFixed(1)}%）。`;
-  if (fullWindow && mr?.stats) {
-    const eq = mr.stats.equal_count_jaccard_pct;
-    const sh = mr.stats.within_day_shuffle_jaccard_pct;
-    permTxt += ` 3,000 次对照：等量抽样中位数 ${(eq.p50 * 100).toFixed(1)}%（P2.5–P97.5: ${(eq.p2_5 * 100).toFixed(1)}%–${(eq.p97_5 * 100).toFixed(1)}%）；日内打乱中位数 ${(sh.p50 * 100).toFixed(1)}%（${(sh.p2_5 * 100).toFixed(1)}%–${(sh.p97_5 * 100).toFixed(1)}%）。`;
-  }
+  const fullWindow = state.lo === -7 && state.hi === 7 && state.topic === -1 && !state.threads;
+  const permTxt = `Jaccard 集合重合度 ${(st.jaccard * 100).toFixed(1)}%（受两社区来源数量不对称制约，理论上限为 ${(st.jaccard_upper_bound * 100).toFixed(1)}%）。`;
   text("media-perm-note", permTxt);
+
+  const robBody = byId("media-rob-body");
+  if (robBody) {
+    if (mr?.stats) {
+      const eq = mr.stats.equal_count_jaccard_pct;
+      const sh = mr.stats.within_day_shuffle_jaccard_pct;
+      const dt = mr.stats.within_day_topic_shuffle_jaccard_pct;
+      const nd = mr.near_duplicate_check;
+      const ps = mr.paired_summary?.same_outlet_vs_same_article;
+      const lines = [
+        element("p", "", `随机参照基线（3,000 次重抽样/置换，P2.5–P97.5）：等量随机抽样中位数 ${(eq.p50 * 100).toFixed(1)}%（${(eq.p2_5 * 100).toFixed(1)}%–${(eq.p97_5 * 100).toFixed(1)}%）；日内置换中位数 ${(sh.p50 * 100).toFixed(1)}%（${(sh.p2_5 * 100).toFixed(1)}%–${(sh.p97_5 * 100).toFixed(1)}%）；同时控制日期与议题的置换中位数 ${dt ? (dt.p50 * 100).toFixed(1) + "%（" + (dt.p2_5 * 100).toFixed(1) + "%–" + (dt.p97_5 * 100).toFixed(1) + "%）" : "—"}。`),
+      ];
+      if (ps) {
+        lines.push(element("p", "", `同媒体 vs 同篇报道：自由派 ${ps.liberal_shared_domain_pct.toFixed(1)}% 分享来自共有媒体，仅 ${ps.liberal_exact_url_pct.toFixed(1)}% 指向完全相同链接（${ps.liberal_same_outlet_diff_article_pct.toFixed(1)}% 为同媒不同文）；保守派分别为 ${ps.conservative_shared_domain_pct.toFixed(1)}% 与 ${ps.conservative_exact_url_pct.toFixed(1)}%。`));
+      }
+      if (nd) {
+        lines.push(element("p", "", `跨链接高度相似报道检测（正文 TF-IDF 余弦 ≥${nd.threshold} 且链接不同）：共发现 ${nd.pair_count} 对（涉及自由派 ${nd.unique_l_urls} 个 / 保守派 ${nd.unique_c_urls} 个独立链接，其中 ${nd.same_domain_pairs} 对来自同一域名）。`));
+      }
+      robBody.replaceChildren(...lines);
+    } else {
+      robBody.replaceChildren(element("p", "", "暂无该事件的媒体稳健性明细。"));
+    }
+  }
 
   const pairedN = mr?.stats?.paired_comment_urls || 0;
   const pairedComments = mr?.stats?.paired_comments_total || 0;
@@ -2148,10 +2482,36 @@ function activeWeightTopicId() {
   return top ? top.id : 1;
 }
 
+function renderTopicValidation() {
+  const host = byId("topic-validation-body");
+  const tv = meta?.topic_validation;
+  if (!host || !tv) return;
+  const bs = tv.bootstrap_stability;
+  const ca = tv.confidence_audit;
+  const al = tv.comment_topic_alignment;
+  const elSh = bs.key_shifts_conservative_sym7.election_t4;
+  const capSh = bs.key_shifts_conservative_sym7.capitol_t10;
+  const grid = element("div", "topic-val-grid");
+  const mkCard = (labelTxt, val, sub) => {
+    const d = element("div", "tv-card");
+    d.append(element("span", "", labelTxt), element("strong", "", val), element("small", "", sub));
+    return d;
+  };
+  grid.append(
+    mkCard(`${bs.n_runs} 次 80% 重训主题相似度`, bs.mean_cosine_all_topics.toFixed(3), `最低单次 ${bs.min_cosine_all_topics.toFixed(3)} · 词表 Jaccard ${bs.mean_jaccard12_all_topics.toFixed(3)}`),
+    mkCard("高/低置信新闻词命中 ≥2 率", `${(ca.overall_high_kw_ge2_rate * 100).toFixed(0)}% / ${(ca.overall_low_kw_ge2_rate * 100).toFixed(0)}%`, `边际差 ${ca.overall_high_margin.toFixed(2)} vs ${ca.overall_low_margin.toFixed(2)}`),
+    mkCard("长实词评论对齐新闻主主题", `${(al.substantive_comments.top3_match_rate_among_nonzero * 100).toFixed(1)}%`, `Top-1 ${(al.substantive_comments.argmax_match_rate_among_nonzero * 100).toFixed(1)}% · 含原主题词 ${(al.substantive_comments.kw14_hit_rate * 100).toFixed(1)}%`)
+  );
+  const pShift = element("p", "", `关键议题增幅 25 次重训区间（对称 ±7 天，保守派）：大选「选举与计票」${elSh.min_pp.toFixed(1)} 至 +${elSh.max_pp.toFixed(1)}pp（中位数 +${elSh.p50_pp.toFixed(1)}pp，${elSh.same_sign_runs}/${elSh.total_runs} 同号）；国会「科技与平台治理」+${capSh.min_pp.toFixed(1)} 至 +${capSh.max_pp.toFixed(1)}pp（中位数 +${capSh.p50_pp.toFixed(1)}pp，${capSh.same_sign_runs}/${capSh.total_runs} 同号）。`);
+  const pDrift = element("p", "", `评论主题漂移提示：全部 ${fmt(al.all_comments.n)} 条评论中 ${fmt(al.all_comments.nonzero_vocab_n)} 条（${(al.all_comments.nonzero_vocab_rate * 100).toFixed(1)}%）命中新闻词表；短评（<80 字符）因实词稀疏，对齐率显著低于长实词评论（n=${fmt(al.substantive_comments.n)}，与所属新闻 NMF 向量平均余弦 ${al.substantive_comments.mean_cosine_to_article.toFixed(3)}）。`);
+  host.replaceChildren(grid, pShift, pDrift);
+}
+
 function renderModelPanel() {
   renderMediaHero();
   renderTopicMap();
   renderTopicWeights();
+  renderTopicValidation();
   renderDomainPanel();
 }
 
@@ -2184,7 +2544,8 @@ function renderTopicMap() {
   svg.append(bg);
 
   const pts = space.points;
-  const brushSet = mapBrushIds ? new Set(mapBrushIds) : null;
+  const activeBrush = mapBrushIds || (state.threads ? brushedIds() : null);
+  const brushSet = activeBrush ? new Set(activeBrush) : null;
   const ordered = pts.slice().sort((a, b) => Number(a.active) - Number(b.active) || a.period_comments - b.period_comments);
   let activeCount = 0;
 
@@ -2280,7 +2641,7 @@ function renderTopicMap() {
   });
   host.replaceChildren(svg);
 
-  clearBtn.hidden = !mapBrushIds;
+  clearBtn.hidden = !mapBrushIds && !state.threads;
   if (mapBrushIds) {
     const selectedPts = pts.filter(p => brushSet.has(p.id));
     const libN = selectedPts.filter(p => p.side === "Liberal").length;
@@ -2290,14 +2651,25 @@ function renderTopicMap() {
     selectedPts.forEach(p => { topicCnt[p.topic] = (topicCnt[p.topic] || 0) + 1; });
     const topT = Object.entries(topicCnt).sort((a, b) => b[1] - a[1])[0];
     const hottest = selectedPts.slice().sort((a, b) => b.period_comments - a.period_comments)[0];
+    const capNote = selectedPts.length > 100 ? "（上限截取前 100 篇）" : "";
     const infoSpan = element("span", "", selectedPts.length
-      ? `已框选 ${selectedPts.length} 篇帖（自由 ${libN} / 保守 ${conN} · 合计 ${fmt(comSum)} 条评论${topT ? ` · 主议题：${topicName(Number(topT[0]))}` : ""}）`
+      ? `已框选 ${selectedPts.length} 篇帖（自由 ${libN} / 保守 ${conN} · 合计 ${fmt(comSum)} 条评论${topT ? ` · 主议题：${topicName(Number(topT[0]))}` : ""}）${capNote}`
       : "框选区域内没有当前筛选命中的帖子。");
     const acts = element("span", "brush-summary-actions");
+    if (selectedPts.length) {
+      const exactBtn = element("button", "brush-btn-primary", `仅筛选框内 ${Math.min(100, selectedPts.length)} 篇帖`);
+      exactBtn.type = "button";
+      exactBtn.onclick = () => {
+        const ids = selectedPts.slice(0, 100).map(p => p.id).join(",");
+        mapBrushIds = null;
+        commit({ threads: ids, inspect: "" });
+      };
+      acts.append(exactBtn);
+    }
     if (topT && Number(topT[0]) >= 0) {
       const tBtn = element("button", "editorial-link", "按框内主议题筛选");
       tBtn.type = "button";
-      tBtn.onclick = () => { mapBrushIds = null; commit({ topic: Number(topT[0]), inspect: "" }); };
+      tBtn.onclick = () => { mapBrushIds = null; commit({ topic: Number(topT[0]), threads: "", inspect: "" }); };
       acts.append(tBtn);
     }
     if (hottest) {
@@ -2311,6 +2683,14 @@ function renderTopicMap() {
     clr.onclick = () => { mapBrushIds = null; renderTopicMap(); };
     acts.append(clr);
     brushBox.replaceChildren(infoSpan, acts);
+    brushBox.hidden = false;
+  } else if (state.threads) {
+    const tList = brushedIds();
+    const infoSpan = element("span", "", `当前全站已精确筛选框选的 ${tList.length} 篇帖子。`);
+    const clr = element("button", "editorial-link", "解除帖子框选");
+    clr.type = "button";
+    clr.onclick = () => commit({ threads: "", inspect: "" });
+    brushBox.replaceChildren(infoSpan, clr);
     brushBox.hidden = false;
   } else {
     brushBox.hidden = true;
@@ -2479,7 +2859,8 @@ function renderFilters() {
     target: "对象：" + state.target,
     user: "相关用户：" + state.user,
     location: "社区：" + (SIDE_CN[state.location] || ""),
-    domain: "来源：" + state.domain
+    domain: "来源：" + state.domain,
+    threads: "框选帖子：" + brushedIds().length + " 篇"
   };
   const chips = [];
   const exList = data.excluded_list || (data.excluded ? [data.excluded] : []);
@@ -2606,6 +2987,7 @@ function render() {
   const panelNames = { overview: "讨论概览", words: "同题用词", phase: "事件前后", replies: "跨社区回复", model: "新闻来源" };
   text("status", exList.length ? "已排除 " + exList.length + " 篇热帖 · " + panelNames[state.panel] : panelNames[state.panel]);
 
+  renderScaleBanner();
   renderFindings();
   renderLeadCopy();
   renderFilters();
@@ -2642,14 +3024,59 @@ function closeDrawer() {
 }
 
 function showToneDisagreements() {
-  const cases = meta?.sentiment_comparison?.review_cases || [];
+  const cmp = meta?.sentiment_comparison;
+  const cases = cmp?.review_cases || [];
+  const divAll = cmp?.model_divergence;
+  const liveDiv = data?.text_analysis?.emotion_divergence;
+  const nAudit = cmp?.models?.vader?.total || meta?.sentiment_audit?.total || 0;
+  const nodes = [];
+
+  if (liveDiv?.disagreements?.length) {
+    nodes.push(element("h3", "", `当前筛选范围两模型分歧样例（共 ${fmt(liveDiv.disagreement_count)}/${fmt(liveDiv.total_comments)} 条，展示前 ${liveDiv.disagreements.length} 条）`));
+    nodes.push(element("p", "", "未经过人工盲标核验的样例仅标注为「模型分歧」，不直接认定哪一方误判。"));
+    liveDiv.disagreements.forEach(c => {
+      const q = element("div", "detail-quote " + c.side.toLowerCase());
+      const badge = c.human_class ? element("span", "rev-badge", `已复核：${EMOTION_CN[c.human_class] || c.human_class}`) : element("span", "rev-badge unrev", "未复核 · 模型分歧");
+      const metaLine = element("small", "");
+      metaLine.append(`${c.date} · ${SIDE_CN[c.side]} · ${topicName(c.topic)} · VADER：${EMOTION_CN[c.vader]} · RoBERTa：${EMOTION_CN[c.roberta]}`, badge);
+      const body = element("p", "");
+      appendFormattedText(body, c.text);
+      q.append(metaLine, body);
+      if (c.note) q.append(element("small", "", "复核备注：" + c.note));
+      nodes.push(q);
+    });
+  }
+
+  if (divAll?.all_eligible_pairs?.length) {
+    nodes.push(element("h3", "", `全语料 ${divAll.eligible_pairs_count} 组议题双模型负面差值对照（${divAll.opposite_sign_count} 组方向相反）`));
+    const tbl = element("table", "div-table");
+    const thd = element("thead"), hr = element("tr");
+    ["事件", "议题", "样本(L/C)", "VADER C−L", "RoBERTa C−L", "方向"].forEach((h, i) => hr.append(element("th", i >= 2 && i <= 4 ? "num" : "", h)));
+    thd.append(hr);
+    tbl.append(thd);
+    const tbd = element("tbody");
+    divAll.all_eligible_pairs.forEach(p => {
+      const tr = element("tr", p.opposite_sign ? "opp" : "");
+      tr.append(
+        element("td", "", p.event === "election" ? "大选" : "国会"),
+        element("td", "", p.topic_name),
+        element("td", "num", `${p.n_L}/${p.n_C}`),
+        element("td", "num", `${p.vader_diff_pp >= 0 ? "+" : ""}${p.vader_diff_pp.toFixed(1)}pp`),
+        element("td", "num", `${p.roberta_diff_pp >= 0 ? "+" : ""}${p.roberta_diff_pp.toFixed(1)}pp`),
+        element("td", "flag", p.opposite_sign ? "相反" : "同向")
+      );
+      tbd.append(tr);
+    });
+    tbl.append(tbd);
+    nodes.push(tbl);
+  }
+
   const buckets = [
-    ["roberta_fixed_vader", "Twitter-RoBERTa 修正 VADER"],
-    ["vader_fixed_roberta", "VADER 修正 Twitter-RoBERTa"],
-    ["both_wrong", "两模型均与人工复核不一致"],
+    ["roberta_fixed_vader", "Twitter-RoBERTa 与复核一致、VADER 不一致"],
+    ["vader_fixed_roberta", "VADER 与复核一致、Twitter-RoBERTa 不一致"],
+    ["both_wrong", "两模型均与单人盲标复核不一致"],
   ];
-  const nAudit = meta?.sentiment_comparison?.models?.vader?.total || meta?.sentiment_audit?.total || 0;
-  const nodes = [element("p", "", `以下样例来自 ${nAudit} 条单人盲标分层复核集，用于展示自动分类与人工复核不一致的典型语境（反讽、缺语境、极性反转等）。`)];
+  nodes.push(element("p", "", `以下样例来自 ${nAudit} 条单人盲标分层复核集，展示反讽、缺语境、极性反转等常见难点。`));
   buckets.forEach(([key, heading]) => {
     const items = cases.filter(c => c.bucket === key);
     if (!items.length) return;
@@ -2664,22 +3091,198 @@ function showToneDisagreements() {
       nodes.push(q);
     });
   });
-  openDrawer("SENTIMENT AUDIT CASES", "模型与人工复核不一致原句", nodes);
+  openDrawer("模型分歧与复核", "双情感模型分歧与人工复核对照", nodes);
+}
+
+function renderSamplingStabilityChart() {
+  const host = byId("stability-chart-wrap");
+  const lead = byId("stability-lead");
+  const mc = meta?.sampling_sensitivity?.monte_carlo;
+  if (!host || !mc?.by_k?.length) return;
+
+  document.querySelectorAll(".stab-metric-btn").forEach(b => {
+    const on = b.dataset.stab === stabMetric;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+
+  const rows = mc.by_k;
+  const W = 780, H = 228, padL = 54, padR = 164, padT = 22, padB = 34;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const xAt = i => padL + (i / (rows.length - 1)) * plotW;
+  const yAt = (v, yMax) => padT + plotH * (1 - Math.max(0, Math.min(yMax, v)) / yMax);
+  const svg = svgEl("svg", { class: "stability-svg", viewBox: `0 0 ${W} ${H}` });
+
+  const drawAxes = (yMax, ticks, unitTxt) => {
+    ticks.forEach(tk => {
+      const yy = yAt(tk, yMax);
+      svg.append(
+        svgEl("line", { x1: padL, y1: yy, x2: padL + plotW, y2: yy, stroke: tk === 0 ? "#8d8b84" : "#eceae4", "stroke-width": 1 }),
+        svgEl("text", { x: padL - 7, y: yy + 3.5, "text-anchor": "end", fill: MUTED, "font-size": 10 }, tk + unitTxt)
+      );
+    });
+    rows.forEach((r, i) => {
+      svg.append(svgEl("text", { x: xAt(i), y: H - 10, "text-anchor": "middle", fill: INK, "font-size": 11, "font-weight": r.k === 8 ? 700 : 400 }, `每日 ${r.k} 帖`));
+    });
+  };
+  const polyPath = pts => pts.map((p, i) => (i === 0 ? "M" : "L") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+  const bandPath = (loArr, hiArr) => {
+    const top = loArr.map((p, i) => (i === 0 ? "M" : "L") + hiArr[i][0].toFixed(1) + " " + hiArr[i][1].toFixed(1)).join(" ");
+    const bot = loArr.slice().reverse().map(p => "L" + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+    return top + " " + bot + " Z";
+  };
+
+  const r8 = rows.find(r => r.k === 8) || rows[0];
+  const r16 = rows.find(r => r.k === 16) || rows[0];
+  if (stabMetric === "top_share") {
+    const yMax = 100;
+    drawAxes(yMax, [0, 25, 50, 75, 100], "%");
+    const p05 = rows.map((r, i) => [xAt(i), yAt(r.nov3_top_post_share_pct.p05, yMax)]);
+    const p25 = rows.map((r, i) => [xAt(i), yAt(r.nov3_top_post_share_pct.p25, yMax)]);
+    const p50 = rows.map((r, i) => [xAt(i), yAt(r.nov3_top_post_share_pct.p50, yMax)]);
+    const p75 = rows.map((r, i) => [xAt(i), yAt(r.nov3_top_post_share_pct.p75, yMax)]);
+    const p95 = rows.map((r, i) => [xAt(i), yAt(r.nov3_top_post_share_pct.p95, yMax)]);
+    const refVal = mc.full_reference.nov3_top_post_share_pct;
+    const refY = yAt(refVal, yMax);
+    svg.append(
+      svgEl("path", { d: bandPath(p05, p95), fill: RED, opacity: "0.10" }),
+      svgEl("path", { d: bandPath(p25, p75), fill: RED, opacity: "0.20" }),
+      svgEl("line", { x1: padL, y1: refY, x2: padL + plotW, y2: refY, stroke: INK, "stroke-dasharray": "4,3", "stroke-width": 1.2 }),
+      svgEl("text", { x: padL + plotW + 8, y: refY + 3.5, fill: INK, "font-size": 10.5, "font-weight": 600 }, `全量基准 ${refVal.toFixed(1)}%`),
+      svgEl("path", { d: polyPath(p50), fill: "none", stroke: RED, "stroke-width": 2.2 })
+    );
+    // Main sample anchor diamond (k=8, 72.9%)
+    const anc = mc.main_sample_anchor;
+    const ax = xAt(1), ay = yAt(anc.nov3_top_post_share_pct, yMax);
+    svg.append(
+      svgEl("polygon", { points: `${ax},${ay - 6} ${ax + 6},${ay} ${ax},${ay + 6} ${ax - 6},${ay}`, fill: ACCENT, stroke: "#fff", "stroke-width": 1.4 }),
+      svgEl("text", { x: ax + 10, y: ay + 3.5, fill: ACCENT, "font-size": 10.5, "font-weight": 700 }, `原主样本 ${anc.nov3_top_post_share_pct}%`)
+    );
+    rows.forEach((r, i) => {
+      const q = r.nov3_top_post_share_pct;
+      const dot = svgEl("circle", { cx: xAt(i), cy: yAt(q.p50, yMax), r: 4.5, fill: RED, stroke: "#fff", "stroke-width": 1.2, cursor: "pointer" });
+      dot.addEventListener("pointermove", ev => tooltip(ev, `每日 ${r.k} 帖（${mc.repeats} 次嵌套抽样）\n投票日最热帖占比中位数：${q.p50}%\n四分位 P25–P75：${q.p25}%–${q.p75}%\n90% 区间 P05–P95：${q.p05}%–${q.p95}%`));
+      dot.addEventListener("pointerleave", hideTip);
+      svg.append(dot);
+    });
+    svg.append(
+      svgEl("rect", { x: padL + plotW + 8, y: 24, width: 12, height: 8, fill: RED, opacity: "0.20" }),
+      svgEl("text", { x: padL + plotW + 24, y: 32, fill: MUTED, "font-size": 10 }, "P25–P75（外层 P05–P95）"),
+      svgEl("line", { x1: padL + plotW + 8, y1: 44, x2: padL + plotW + 20, y2: 44, stroke: RED, "stroke-width": 2.2 }),
+      svgEl("text", { x: padL + plotW + 24, y: 47, fill: MUTED, "font-size": 10 }, "中位数 P50")
+    );
+    const q8 = r8.nov3_top_post_share_pct;
+    lead.textContent = `在 ${fmt(mc.repeats)} 次独立嵌套抽样中，每日 8 帖时投票日最热帖占比中位数为 ${q8.p50.toFixed(1)}%（P05–P95: ${q8.p05.toFixed(1)}%–${q8.p95.toFixed(1)}%）；原主样本 ${anc.nov3_top_post_share_pct.toFixed(1)}% 处于尾部区间，全量匹配为 ${refVal.toFixed(1)}%。`;
+  } else if (stabMetric === "order_match") {
+    const yMax = 100;
+    drawAxes(yMax, [85, 90, 95, 100], "%");
+    // Override yAt for zoomed 85-100 range
+    const yZ = v => padT + plotH * (1 - (Math.max(85, Math.min(100, v)) - 85) / 15);
+    svg.replaceChildren();
+    [85, 90, 95, 100].forEach(tk => {
+      const yy = yZ(tk);
+      svg.append(
+        svgEl("line", { x1: padL, y1: yy, x2: padL + plotW, y2: yy, stroke: tk === 85 ? "#8d8b84" : "#eceae4", "stroke-width": 1 }),
+        svgEl("text", { x: padL - 7, y: yy + 3.5, "text-anchor": "end", fill: MUTED, "font-size": 10 }, tk + "%")
+      );
+    });
+    rows.forEach((r, i) => svg.append(svgEl("text", { x: xAt(i), y: H - 10, "text-anchor": "middle", fill: INK, "font-size": 11, "font-weight": r.k === 8 ? 700 : 400 }, `每日 ${r.k} 帖`)));
+    const specs = [
+      ["comment", "评论等权", RED, ""],
+      ["author", "作者等权", "#9a6b2f", "4,2"],
+      ["thread", "帖子等权", SHIFT_UP, ""],
+    ];
+    specs.forEach(([m, lbl, col, dash], sIdx) => {
+      const pts = rows.map((r, i) => [xAt(i), yZ(r.capitol_t2_term_vs_election[m].prob_order_matches_full * 100)]);
+      svg.append(svgEl("path", { d: polyPath(pts), fill: "none", stroke: col, "stroke-width": 2.1, "stroke-dasharray": dash }));
+      pts.forEach((pt, i) => {
+        const val = rows[i].capitol_t2_term_vs_election[m].prob_order_matches_full * 100;
+        const c = svgEl("circle", { cx: pt[0], cy: pt[1], r: 4, fill: col, stroke: "#fff", "stroke-width": 1.1, cursor: "pointer" });
+        c.addEventListener("pointermove", ev => tooltip(ev, `每日 ${rows[i].k} 帖 · ${lbl}\n与全量排序一致概率（election > term）：${val.toFixed(1)}%\nterm MAE：${rows[i].capitol_t2_term_vs_election[m].mae_term}‰`));
+        c.addEventListener("pointerleave", hideTip);
+        svg.append(c);
+      });
+      svg.append(
+        svgEl("line", { x1: padL + plotW + 10, y1: 30 + sIdx * 20, x2: padL + plotW + 24, y2: 30 + sIdx * 20, stroke: col, "stroke-width": 2.1, "stroke-dasharray": dash }),
+        svgEl("text", { x: padL + plotW + 30, y: 34 + sIdx * 20, fill: INK, "font-size": 10.5 }, lbl)
+      );
+    });
+    const ft = mc.full_reference.capitol_t2_term.comment;
+    const fe = mc.full_reference.capitol_t2_election.comment;
+    const m8t = (r8.capitol_t2_term_vs_election.thread.prob_order_matches_full * 100).toFixed(1);
+    const m16t = (r16.capitol_t2_term_vs_election.thread.prob_order_matches_full * 100).toFixed(1);
+    lead.textContent = `国会与弹劾议题全量下 election > term（${fe.toFixed(1)}‰ vs ${ft.toFixed(1)}‰）。每日 8 帖时帖子等权与全量排序一致率为 ${m8t}%，每日 16 帖起达 ${m16t}%。`;
+  } else if (stabMetric === "peak_prob") {
+    const yMax = 10;
+    drawAxes(yMax, [0, 2.5, 5, 7.5, 10], "%");
+    const specs = [
+      ["nov3_comment_peak_prob", "投票日为评论峰", RED, ""],
+      ["nov3_author_peak_prob", "投票日为人数峰", BLUE, ""],
+      ["author_peak_shift_prob", "排热帖后人数峰转移", INK, "4,3"],
+    ];
+    specs.forEach(([key, lbl, col, dash], sIdx) => {
+      const pts = rows.map((r, i) => [xAt(i), yAt(r[key] * 100, yMax)]);
+      svg.append(svgEl("path", { d: polyPath(pts), fill: "none", stroke: col, "stroke-width": 2, "stroke-dasharray": dash }));
+      pts.forEach((pt, i) => {
+        const val = rows[i][key] * 100;
+        const c = svgEl("circle", { cx: pt[0], cy: pt[1], r: 4, fill: col, stroke: "#fff", "stroke-width": 1.1, cursor: "pointer" });
+        c.addEventListener("pointermove", ev => tooltip(ev, `每日 ${rows[i].k} 帖 · ${lbl}\n出现概率：${val.toFixed(1)}%`));
+        c.addEventListener("pointerleave", hideTip);
+        svg.append(c);
+      });
+      svg.append(
+        svgEl("line", { x1: padL + plotW + 10, y1: 30 + sIdx * 20, x2: padL + plotW + 24, y2: 30 + sIdx * 20, stroke: col, "stroke-width": 2, "stroke-dasharray": dash }),
+        svgEl("text", { x: padL + plotW + 30, y: 34 + sIdx * 20, fill: INK, "font-size": 10.5 }, lbl)
+      );
+    });
+    lead.textContent = `全量匹配下，大选窗口评论与发言人数峰值均落在 10 月 29 日（而非投票日 11/3）。在每日 8 帖随机抽样中，投票日成为评论峰的概率为 ${(r8.nov3_comment_peak_prob * 100).toFixed(1)}%，排除热帖后人数峰转移概率为 ${(r8.author_peak_shift_prob * 100).toFixed(1)}%。`;
+  } else {
+    const yMax = 100;
+    drawAxes(yMax, [0, 25, 50, 75, 100], "%");
+    const specs = [
+      ["election", "大选 · 保守派归零", RED, ""],
+      ["capitol", "国会 · 保守派归零", BLUE, "4,3"],
+    ];
+    specs.forEach(([evKey, lbl, col, dash], sIdx) => {
+      const pts = rows.map((r, i) => [xAt(i), yAt(r.conservative_cross_80_5[evKey].prob_zero * 100, yMax)]);
+      svg.append(svgEl("path", { d: polyPath(pts), fill: "none", stroke: col, "stroke-width": 2.2, "stroke-dasharray": dash }));
+      pts.forEach((pt, i) => {
+        const val = rows[i].conservative_cross_80_5[evKey].prob_zero * 100;
+        const c = svgEl("circle", { cx: pt[0], cy: pt[1], r: 4.2, fill: col, stroke: "#fff", "stroke-width": 1.1, cursor: "pointer" });
+        c.addEventListener("pointermove", ev => tooltip(ev, `每日 ${rows[i].k} 帖 · ${lbl}\n保守派观测到 0 条跨组回复的概率：${val.toFixed(1)}%`));
+        c.addEventListener("pointerleave", hideTip);
+        svg.append(c);
+      });
+      svg.append(
+        svgEl("line", { x1: padL + plotW + 10, y1: 30 + sIdx * 20, x2: padL + plotW + 24, y2: 30 + sIdx * 20, stroke: col, "stroke-width": 2.2, "stroke-dasharray": dash }),
+        svgEl("text", { x: padL + plotW + 30, y: 34 + sIdx * 20, fill: INK, "font-size": 10.5 }, lbl)
+      );
+    });
+    const elF = meta?.sampling_sensitivity?.scale_views?.full?.election?.cross_by_min_history?.["5"]?.Conservative;
+    const caF = meta?.sampling_sensitivity?.scale_views?.full?.capitol?.cross_by_min_history?.["5"]?.Conservative;
+    const elRate = mc.full_reference.conservative_cross_rate_per_10k.election.toFixed(1);
+    const elZero8 = (r8.conservative_cross_80_5.election.prob_zero * 100).toFixed(1);
+    lead.textContent = `全量匹配下，保守派跨组回复在国会事件为 ${caF ? `${caF.cross}/${fmt(caF.eligible)}` : "0"}（任何规模均 100% 归零），在大选为 ${elF ? `${elF.cross}/${fmt(elF.eligible)}` : "5"}（每万条 ${elRate} 条），每日 8 帖时有 ${elZero8}% 概率观测为零。`;
+  }
+  host.replaceChildren(svg);
 }
 
 function renderSamplingSensitivity() {
   const sec = byId("sensitivity-section");
   const wrap = byId("sensitivity-table-wrap");
   const noteEl = byId("sensitivity-note");
+  const recWrap = byId("nov10-reconcile-wrap");
   const ss = meta?.sampling_sensitivity;
   if (!sec || !wrap || !ss?.scales?.length) {
     if (sec) sec.hidden = true;
     return;
   }
   sec.hidden = false;
+  renderSamplingStabilityChart();
+
   const tbl = element("table", "sens-table");
   const thead = element("thead"), hr = element("tr");
-  ["抽样规模", "匹配帖", "有效评论", "11/3 最热帖占比", "11/3 移除后人数峰", "term / election（评论）", "麦康奈尔 term 占比", "跨组：自由派", "跨组：保守派"].forEach((h, i) => {
+  ["锚定嵌套规模", "匹配帖", "有效评论", "11/3 最热帖占比", "11/3 移除后人数峰", "term / election（评论）", "麦康奈尔 term 占比", "跨组：自由派", "跨组：保守派"].forEach((h, i) => {
     hr.append(element("th", i >= 1 ? "num" : "", h));
   });
   thead.append(hr);
@@ -2700,7 +3303,7 @@ function renderSamplingSensitivity() {
       return `${d.getUTCMonth() + 1}/${d.getUTCDate()}${f1.author_peak_shifts_after_exclude ? "（转移）" : ""}`;
     })();
     const cells = [
-      s.scale === "8" ? `${s.label}（归档复算）` : s.label,
+      s.label,
       fmt(f.matched_threads),
       fmt(f.valid_comments),
       `${f1.top_post_share_pct.toFixed(1)}%`,
@@ -2715,7 +3318,20 @@ function renderSamplingSensitivity() {
   });
   tbl.append(tbody);
   wrap.replaceChildren(tbl);
-  noteEl.textContent = "说明：各规模均以固定种子 42 独立分层抽样（非嵌套抽样，故每日 32 帖未抽中投票日 422 条爆款帖）；公开归档复算 8 帖与主样本相差 ≤2 条评论 / ≤3 条可分组回复。跨组列格式为“大选 · 国会”（阈值 ≥80%、历史 ≥5 条）；全量 4,099 帖下保守派跨组回复在历史 ≥10 条时均为 0。";
+  noteEl.textContent = "上表采用以原主样本 366 帖为锚点的严格嵌套路径（主样本 8 帖 ⊂ 16 ⊂ 32 ⊂ 全量 4,099 帖），因此投票日 422 条爆款帖与国会麦康奈尔帖在全部嵌套规模中均保留。跨组列格式为“大选 · 国会”（阈值 ≥80%、历史 ≥5 条）；全量下历史 ≥10 条时保守派跨组回复均为 0。";
+
+  if (recWrap) {
+    const rec = ss.reconciliation;
+    const nov = ss.nov10_forensics;
+    const parts = [];
+    if (rec) {
+      parts.push(element("p", "", `归档镜像与主样本精确对账：国会大厦事件 0 差异（评论 ${fmt(rec.capitol.main_comments)}/${fmt(rec.capitol.archive_8_comments)}，直接回复 ${fmt(rec.capitol.main_replies)}/${fmt(rec.capitol.archive_8_replies)}）；美国大选相差 ${rec.election.comment_diff} 条评论（${fmt(rec.election.main_comments)} vs ${fmt(rec.election.archive_8_comments)}）与 ${rec.election.reply_diff} 条回复（${fmt(rec.election.main_replies)} vs ${fmt(rec.election.archive_8_replies)}），系公开归档补录所致。`));
+    }
+    if (nov) {
+      parts.push(element("p", "", `11 月 10 日保守派 0 评论取证：${nov.conclusion}`));
+    }
+    recWrap.replaceChildren(...parts);
+  }
 }
 
 function showSharedUrls() {
@@ -2723,7 +3339,36 @@ function showSharedUrls() {
   const list = mr?.shared_urls || [];
   const pairedN = mr?.stats?.paired_comment_urls || 0;
   const pairedTot = mr?.stats?.paired_comments_total || 0;
+  const ps = mr?.paired_summary;
   const nodes = [element("p", "", `${data.event.name}窗口内，按规范化新闻链接匹配，两社区共有 ${list.length} 条完全相同的报道链接；回查完整归档后，其中 ${pairedN} 条在两社区均有评论（合计 ${fmt(pairedTot)} 条）。以下优先展示双边均有评论的配对报道。`)];
+
+  if (ps) {
+    const card = element("div", "paired-summary-card");
+    const ov = ps.same_outlet_vs_same_article;
+    card.append(element("strong", "", "共有媒体 vs 完全相同链接汇总与稳健性"));
+    const grid = element("div", "paired-summary-grid");
+    const colA = element("div", "");
+    colA.append(element("small", "", `自由派：${ov.liberal_shared_domain_pct.toFixed(1)}% 来自共有媒体，仅 ${ov.liberal_exact_url_pct.toFixed(1)}% 指向相同链接（${ov.liberal_exact_url_shares} 篇）。`));
+    const colB = element("div", "");
+    colB.append(element("small", "", `保守派：${ov.conservative_shared_domain_pct.toFixed(1)}% 来自共有媒体，仅 ${ov.conservative_exact_url_pct.toFixed(1)}% 指向相同链接（${ov.conservative_exact_url_shares} 篇）。`));
+    grid.append(colA, colB);
+    card.append(grid);
+    if (ps.comment_weighted && ps.article_equal_weighted) {
+      const cw = ps.comment_weighted, aw = ps.article_equal_weighted;
+      const p1 = element("small", "", `全部 ${ps.paired_articles} 篇配对报道负面率 — 评论加权：VADER 自由 ${cw.Liberal.vader.negative_pct}% vs 保守 ${cw.Conservative.vader.negative_pct}%；RoBERTa 自由 ${cw.Liberal.roberta.negative_pct}% vs 保守 ${cw.Conservative.roberta.negative_pct}%。篇均等权：VADER ${aw.Liberal.vader.negative_pct}% vs ${aw.Conservative.vader.negative_pct}%；RoBERTa ${aw.Liberal.roberta.negative_pct}% vs ${aw.Conservative.roberta.negative_pct}%。`);
+      p1.style.display = "block"; p1.style.marginTop = "6px";
+      card.append(p1);
+      if (ps.excluding_largest_article?.comment_weighted) {
+        const ex = ps.excluding_largest_article;
+        const ec = ex.comment_weighted;
+        const p2 = element("small", "", `排除最大单篇（${ex.excluded_domain}，${ex.excluded_comments} 条占 ${ex.excluded_share_pct}%）后，剩余 ${ex.remaining_articles} 篇 / ${ex.remaining_comments} 条 — VADER 负面 ${ec.Liberal.vader.negative_pct}% vs ${ec.Conservative.vader.negative_pct}%；RoBERTa 负面 ${ec.Liberal.roberta.negative_pct}% vs ${ec.Conservative.roberta.negative_pct}%。`);
+        p2.style.display = "block"; p2.style.marginTop = "4px";
+        card.append(p2);
+      }
+    }
+    nodes.push(card);
+  }
+
   const mkSentRow = (modelLabel, obj) => {
     const row = element("div", "paired-sent-row");
     row.append(element("span", "ps-label", modelLabel));
@@ -2766,28 +3411,27 @@ function showSharedUrls() {
       const wRow = element("div", "paired-words-row");
       [["Liberal", "自由派特征词"], ["Conservative", "保守派特征词"]].forEach(([s, lbl]) => {
         const ws = (item.top_words[s] || []).map(w => `${w.word} (${w.l}/${w.c})`).join("、");
-        if (ws) {
-          const sp = element("small", s.toLowerCase(), `${lbl}：${ws}`);
-          wRow.append(sp);
-        }
+        if (ws) wRow.append(element("small", s.toLowerCase(), `${lbl}：${ws}`));
       });
       box.append(wRow);
     }
     if (item.has_paired_comments && item.sample_comments) {
+      const qGrid = element("div", "paired-quotes-grid");
       SIDES.forEach(s => {
-        const sc = item.sample_comments[s] || [];
-        sc.forEach(cm => {
-          const tag = cm.roberta_class ? ` · VADER ${EMOTION_CN[cm.sentiment_class]} / RoBERTa ${EMOTION_CN[cm.roberta_class]}` : "";
-          const p = element("small", "", `［${SIDE_CN[s]} ${cm.date}${tag}］ ${cm.text}`);
-          p.style.color = s === "Liberal" ? BLUE : RED;
-          box.append(p);
+        const col = element("div", "paired-quote-col " + s.toLowerCase());
+        (item.sample_comments[s] || []).forEach(cm => {
+          const tag = cm.roberta_class ? ` · V ${EMOTION_CN[cm.sentiment_class]} / R ${EMOTION_CN[cm.roberta_class]}` : "";
+          const p = element("small", "pq-item", `［${SIDE_CN[s]} ${cm.date}${tag}］ ${cm.text}`);
+          col.append(p);
         });
+        qGrid.append(col);
       });
+      box.append(qGrid);
     }
     nodes.push(box);
   });
   if (!list.length) nodes.push(element("p", "", "当前事件未检测到完全相同的规范化新闻链接。"));
-  openDrawer("SHARED ARTICLES", `${data.event.name} · 两社区共同分享的报道链接`, nodes);
+  openDrawer("共有报道配对", `${data.event.name} · 两社区共同分享的报道链接`, nodes);
 }
 
 function showDomains() {
@@ -2805,34 +3449,44 @@ function showDomains() {
     return b;
   });
   const intro = element("p", "", `当前范围内自由派共有 ${fmt(dom.stats.liberal_domains)} 个域名、保守派 ${fmt(dom.stats.conservative_domains)} 个域名，交集 ${fmt(dom.stats.overlap_domains)} 个（Jaccard ${(dom.stats.jaccard * 100).toFixed(1)}%，理论上限 ${(dom.stats.jaccard_upper_bound * 100).toFixed(1)}%）。以下按双派合计分享量展示前 60 个域名。`);
-  openDrawer("MEDIA SOURCES", "按分享量排列的前 60 个来源", [intro, ...rows]);
+  openDrawer("高频来源明细", "按分享量排列的前 60 个来源", [intro, ...rows]);
 }
 
 function showMethodology() {
   const cmp = meta?.sentiment_comparison?.models;
+  const wd = meta?.sentiment_comparison?.weight_diagnostics;
   const ta = meta?.topic_audit;
+  const tv = meta?.topic_validation;
   let vText;
   if (cmp) {
-    vText = `${cmp.vader.total} 条单人盲标分层复核结果：VADER 精确一致率 ${(cmp.vader.exact_agreement_rate * 100).toFixed(1)}%（加权 ${(cmp.vader.weighted_exact_agreement_rate * 100).toFixed(1)}%，Macro-F1 ${cmp.vader.macro_f1_clear.toFixed(3)}，自动正面精确率 ${(cmp.vader.by_class.positive.precision_all * 100).toFixed(1)}%）；Twitter-RoBERTa 精确一致率 ${(cmp.roberta.exact_agreement_rate * 100).toFixed(1)}%（加权 ${(cmp.roberta.weighted_exact_agreement_rate * 100).toFixed(1)}%，Macro-F1 ${cmp.roberta.macro_f1_clear.toFixed(3)}，自动正面精确率 ${(cmp.roberta.by_class.positive.precision_all * 100).toFixed(1)}%）。`;
+    vText = `${cmp.vader.total} 条单人盲标分层复核结果：VADER 精确一致率 ${(cmp.vader.exact_agreement_rate * 100).toFixed(1)}%（轮询 HT 加权 ${(cmp.vader.weighted_exact_agreement_rate * 100).toFixed(1)}%、简化层加权 ${(cmp.vader.stratum_weighted_exact_agreement_rate * 100).toFixed(1)}%，Macro-F1 ${cmp.vader.macro_f1_clear.toFixed(3)}，自动正面精确率 ${(cmp.vader.by_class.positive.precision_all * 100).toFixed(1)}%）；Twitter-RoBERTa 精确一致率 ${(cmp.roberta.exact_agreement_rate * 100).toFixed(1)}%（轮询 HT 加权 ${(cmp.roberta.weighted_exact_agreement_rate * 100).toFixed(1)}%、简化层加权 ${(cmp.roberta.stratum_weighted_exact_agreement_rate * 100).toFixed(1)}%，Macro-F1 ${cmp.roberta.macro_f1_clear.toFixed(3)}，自动正面精确率 ${(cmp.roberta.by_class.positive.precision_all * 100).toFixed(1)}%）。`;
+    if (wd) vText += ` 因按帖轮询抽样使小帖评论入样概率高于大帖，用 ${fmt(wd.mc_runs)} 次 Rao-Blackwell 模拟估得入样概率区间 [${wd.min_pi_hat}, ${wd.max_pi_hat}]（最大权重比 ${wd.max_weight_ratio}×）。`;
   } else {
     vText = "情绪由 VADER 按 ±0.05 阈值自动判定，因政治评论常见反讽与引用，存在显著误差。";
   }
-  const tText = ta
+  let tText = ta
     ? `清除新闻正文模板噪声后，用 TF-IDF + NMF 提取 ${ta.selected} 个主题（双种子主题词 Jaccard 1.000）；散点图采用余弦距离 t-SNE 投影（perplexity=35, init=pca, seed=42，轮廓系数 ${meta?.topic_space?.silhouette?.toFixed(3) ?? "—"}）。`
     : "10 个新闻话题及未归类项由 NMF 主题模型基于原新闻正文训练得到。";
+  if (tv?.bootstrap_stability && tv?.comment_topic_alignment) {
+    const bs = tv.bootstrap_stability;
+    const al = tv.comment_topic_alignment;
+    tText += ` 经 ${bs.n_runs} 次 80% 子样本重训 Bootstrap（匈牙利匹配），主题平均余弦相似度 ${bs.mean_cosine_all_topics.toFixed(3)}（最低 ${bs.min_cosine_all_topics.toFixed(3)}）。评论默认继承所属新闻主题；直接投影全部 ${fmt(al.all_comments.n)} 条评论后，长实词评论（n=${fmt(al.substantive_comments.n)}）Top-3 主题命中率为 ${(al.substantive_comments.top3_match_rate_among_nonzero * 100).toFixed(1)}%。`;
+  }
 
-  openDrawer("METHODOLOGY & DATA NOTES", "数据来源与统计口径说明", [
+  const divAll = meta?.sentiment_comparison?.model_divergence;
+  const divNote = divAll ? `跨 ${divAll.eligible_pairs_count} 组双边样本 ≥20 的议题中，VADER 与 RoBERTa 在 ${divAll.opposite_sign_count} 组给出了方向相反的负面率差值，解读时应同步核查模型分歧与原句。` : "解读时应同步核查模型分歧与原句。";
+  openDrawer("方法与数据说明", "数据来源与统计口径说明", [
     element("p", "", "本系统对比美国 Reddit 自由派社区（r/Liberal）与保守派社区（r/Conservative）在 2020 年美国大选（10/27–11/10）与 2021 年国会大厦事件（12/30–1/13）两个 15 天窗口内的讨论变化，所有日期按美国东部自然日统计。"),
     element("h3", "", "1. 数据集版本与逆概率加权"),
-    element("p", "", "新闻分享取自 Reddit Ideology Database v2（Mendeley Data v1 与 v2 发布页均标注 226,010 篇原始记录，项目固定使用 v2 快照），帖子与评论来自 Arctic Shift。在有评论且链接可用的新闻中，自由派社区全取，保守派社区每天最多随机抽取 8 篇。加权评论量按每帖抽取概率的倒数估算。11 月 10 日保守派 8 篇抽样帖归档计数虽非零，但落入统计窗口内的有效评论为 0。"),
-    element("h3", "", "2. 主题建模与三种词频等权口径"),
-    element("p", "", tText + " 评论继承所属新闻主题。差异榜按标准化对数优势比排序（单词 ≥20 条且 ≥5 人，双词 ≥6 条且 ≥4 人），支持评论等权、作者等权与帖子等权三种汇总。"),
+    element("p", "", "新闻分享取自 Reddit Ideology Database v2（Mendeley Data v1 与 v2 发布页均标注 226,010 篇原始记录，项目固定使用 v2 快照），帖子与评论来自 Arctic Shift。在有评论且链接可用的新闻中，自由派社区全取，保守派社区每天最多随机抽取 8 篇（seed=42）。加权评论量按每帖抽取概率的倒数估算。11 月 10 日保守派 8 篇抽样帖归档计数 135 条，但落入 2020-11-11 00:00:00 EST 窗口前的有效评论为 0（2 小时缓冲期内观测到 31 条后续评论）。"),
+    element("h3", "", "2. 主题建模、稳健性与三种词频等权口径"),
+    element("p", "", tText + " 差异榜按标准化对数优势比排序（单词 ≥20 条且 ≥5 人，双词 ≥6 条且 ≥4 人），支持评论等权、作者等权与帖子等权三种汇总。"),
     element("h3", "", "3. 情感模型对照与误差说明"),
-    element("p", "", vText + " 加权指标按 event × community × vader_class 12 层逆概率还原，供相对比较参考。"),
+    element("p", "", vText + " " + divNote),
     element("h3", "", "4. 直接回复与用户分组"),
-    element("p", "", "主样本两个社区的全部 3,032 条直接回复均已完成事件前 60 天两社区发言历史查询（100% 普查，无回复抽样；原 1,383 条沿用 Arctic Shift 实时接口缓存，其余 1,649 条由 open-index/arctic 公开归档镜像补全，重合部分计数精确一致率 100.0%）。支持调整最低历史发言占比（70%/80%/90%）与最低历史条数（3/5/6/10/20 条）。"),
-    element("h3", "", "5. 排除帖子、抽样规模敏感性与零假设对照"),
-    element("p", "", "排除一篇帖子后，所有日期都会扣除该帖下的评论和回复；新闻分享总量不变。保守派抽样规模敏感性对照基于同一公开归档对比每日 8 / 16 / 32 帖及全量 4,099 帖（79,391 条评论、42,300 条直接回复）。媒体来源重合度采用 3,000 次等量抽样与日内置换作为随机基线。"),
+    element("p", "", "主样本两个社区的全部 3,032 条直接回复均已完成事件前 60 天两社区发言历史查询（100% 普查；原 1,383 条沿用 Arctic Shift 实时接口缓存，其余 1,649 条由 open-index/arctic 公开归档镜像补全，重合部分计数精确一致率 100.0%）。全量保守派跨组回复极低（大选 5/10,948、国会 0/15,515）可能与社区发文准入或认证用户机制有关，尚缺逐帖版规与权限直接数据验证。"),
+    element("h3", "", "5. 嵌套抽样稳定性、归档对账与零假设对照"),
+    element("p", "", "公开归档复算 8 帖与主样本在国会事件完全一致（0 差），大选多出 2 条归档补录评论与 1 条回复。锚定嵌套路径覆盖 366 → 598 → 1,062 → 4,099 帖（79,391 条评论、42,485 条直接回复），并运行 1,000 次独立嵌套随机抽样（seed=2026）。媒体来源重合度采用 3,000 次等量抽样、日内置换及日期×议题置换作为随机基线（seed=42）。"),
     element("p", "", "原始资料来源：Reddit Ideology Database v2（Ravi & Vela, 2023）、Arctic Shift、open-index/arctic 与 Binxk/pushshift-reddit 公开历史归档。")
   ]);
 }
@@ -2852,7 +3506,7 @@ function showPosts() {
     clear.onclick = () => { closeDrawer(); commit({ inspect: "" }); };
     rows.unshift(clear);
   }
-  openDrawer("THREAD LIST", sideFull(state.side) + " · " + rangeLabel() + " 的全部帖子", rows);
+  openDrawer("帖子列表", sideFull(state.side) + " · " + rangeLabel() + " 的全部帖子", rows);
 }
 
 function showTopics() {
@@ -2867,7 +3521,7 @@ function showTopics() {
   clear.type = "button";
   clear.append(element("strong", "", "查看全部新闻话题"), element("span", "", "取消话题筛选，回到完整范围"));
   clear.onclick = () => { closeDrawer(); commit({ topic: -1, inspect: "" }); };
-  openDrawer("ALL TOPICS", "选择新闻话题", [clear, ...rows]);
+  openDrawer("全部话题", "选择新闻话题", [clear, ...rows]);
 }
 
 function showExamples(fromWords = false) {
@@ -2885,7 +3539,7 @@ function showExamples(fromWords = false) {
       nodes.push(q);
     });
   });
-  openDrawer("VERBATIM COMMENTS", fromWords && state.token ? "含关键词“" + state.token + "”的真实评论" : "当前范围的真实评论原句", nodes);
+  openDrawer("原始评论", fromWords && state.token ? "含关键词“" + state.token + "”的真实评论" : "当前范围的真实评论原句", nodes);
 }
 
 function showLead() {
@@ -2895,7 +3549,7 @@ function showLead() {
   if (g.translation) nodes.push(element("p", "", "中文译题：" + g.translation));
   nodes.push(element("p", "", "英文原标题：" + g.title));
   nodes.push(element("p", "", "社区：" + sideFull(g.side) + " · 所属话题：" + topicName(g.topic) + " · 报道来源：" + (g.domain || "未记录")));
-  openDrawer("THREAD DETAIL", "帖子原文信息", nodes);
+  openDrawer("帖子详情", "帖子原文信息", nodes);
 }
 
 function showPair(pair) {
@@ -2922,7 +3576,7 @@ function showPair(pair) {
     );
     nodes.push(card);
   }
-  openDrawer("FULL TRANSCRIPT", "完整来回对话 · " + pair.a + " 与 " + pair.b, nodes);
+  openDrawer("完整对话", "完整来回对话 · " + pair.a + " 与 " + pair.b, nodes);
 }
 
 function showNetwork() {
@@ -2962,7 +3616,7 @@ function showNetwork() {
     b.onclick = () => showPair(pair);
     nodes.push(b);
   });
-  openDrawer("REPLY AUDIT", "全部回复与去重核查", nodes);
+  openDrawer("回复统计核查", "全部回复与去重核查", nodes);
 }
 
 function showNetworkTopics(sort = "count") {
@@ -2989,7 +3643,7 @@ function showNetworkTopics(sort = "count") {
     b.onclick = () => { closeDrawer(); facetCommit({ topic: r.id, author: "", target: "", user: "" }); };
     nodes.push(b);
   });
-  openDrawer("TOPICS × CROSS-TALK", "各新闻话题的跨派回复情况", nodes);
+  openDrawer("各话题跨派回复", "各新闻话题的跨派回复情况", nodes);
 }
 
 /* ─── TOOLTIP & TIMELINE POINTER / KEYBOARD INTERACTION ─── */
@@ -3023,14 +3677,18 @@ timeline.addEventListener("pointermove", e => {
   hoverTimeline = hit;
   if (drag) { drag.end = hit.day; drawTimeline(); return; }
   drawTimeline();
-  const cur = data.timeline.current[hit.side][hit.day + 7];
+  const sv = activeScaleView();
+  const useSv = sv && (state.metric === "comments" || state.metric === "authors");
+  const cur = useSv ? (state.metric === "authors" ? sv.daily_authors[hit.side][hit.day + 7] : sv.daily_comments[hit.side][hit.day + 7]) : data.timeline.current[hit.side][hit.day + 7];
   const bef = data.timeline.before[hit.side][hit.day + 7];
+  const baseVal = data.timeline.base[hit.side][hit.day + 7];
   const unit = state.metric === "authors" ? " 人" : " 条";
   let msg = dayLabel(data.dates[hit.day + 7]) + " · " + sideFull(hit.side) + "\n";
   if (cur === null) msg += "原新闻库该日无记录";
   else {
-    msg += METRICS[state.metric] + "：" + fmt(cur) + unit;
-    if (bef !== null && bef !== cur && state.exclude) msg += "\n排除热帖前：" + fmt(bef) + unit;
+    msg += (useSv ? SCALE_LABEL[state.scale] + " " : "") + METRICS[state.metric] + "：" + fmt(cur) + unit;
+    if (useSv && baseVal !== null) msg += "\n主样本参照（虚线）：" + fmt(baseVal) + unit;
+    else if (bef !== null && bef !== cur && state.exclude) msg += "\n排除热帖前：" + fmt(bef) + unit;
   }
   tooltip(e, msg);
 });
@@ -3136,7 +3794,16 @@ byId("network-more").onclick = () => data && showNetwork();
 byId("network-topics").onclick = () => data && showNetworkTopics();
 byId("pair-more").onclick = () => data && showPair(data.network.pairs[activePairIdx]);
 byId("domains-more").onclick = () => data && showDomains();
-byId("topic-brush-clear").onclick = () => { mapBrushIds = null; data && renderTopicMap(); };
+document.querySelectorAll(".scale-sw-btn").forEach(b => b.onclick = () => commit({ scale: b.dataset.scale }));
+document.querySelectorAll(".stab-metric-btn").forEach(b => b.onclick = () => {
+  stabMetric = b.dataset.stab;
+  if (meta?.sampling_sensitivity && state.panel === "overview") renderSamplingStabilityChart();
+});
+byId("topic-brush-clear").onclick = () => {
+  mapBrushIds = null;
+  if (state.threads) commit({ threads: "", inspect: "" });
+  else data && renderTopicMap();
+};
 document.querySelectorAll(".color-mode-btn").forEach(b => b.onclick = () => {
   topicColorMode = b.dataset.colorMode;
   if (data && state.panel === "model") renderModelPanel();

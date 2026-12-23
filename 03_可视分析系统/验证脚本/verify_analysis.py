@@ -56,6 +56,18 @@ pinned(after, [3, 4], [465, 231], [168, 82])
 assert after["text_analysis"]["pinned"]["before_counts"] == [3, 51]
 assert not after["text_analysis"]["pinned"]["qualified"]
 assert before["counts"]["Conservative"]["comments"] == 51 and after["counts"]["Conservative"]["comments"] == 4
+# Dual sentiment model divergence check on Capitol T2
+div_t2 = before["text_analysis"]["emotion_divergence"]
+assert div_t2["opposite_sign"] is True, div_t2["models"]
+assert div_t2["models"]["vader"]["diff_pp"] < 0 < div_t2["models"]["roberta"]["diff_pp"], div_t2["models"]
+assert len(div_t2["disagreements"]) > 0
+# Exact threads= brush filtering API checks
+th_only = query(event="capitol", lo=-7, hi=7, threads=hot)
+assert th_only["counts"]["Conservative"]["threads"] == 1
+assert th_only["state"]["threads"] == hot
+assert all(p["in_brush"] == (p["id"] == hot) for p in th_only["topic_space"]["points"])
+assert session.get(URL + "/api/view", params={"event": "capitol", "threads": "T-nonexistent"}).status_code == 400
+assert session.get(URL + "/api/view", params={"event": "capitol", "threads": ",".join(["T-deadbeef"] * 101)}).status_code == 400
 senate = query(event="capitol", lo=-7, hi=7, topic=2, token="senate", exclude=hot)
 assert senate["text_analysis"]["pinned"]["counts"] == [6, 5]
 assert senate["text_analysis"]["pinned"]["before_counts"] == [6, 44]
@@ -285,15 +297,21 @@ with sync_playwright() as p:
         wait(page, mode="phrases")
         assert "term limits" in page.locator("#word-rows").inner_text()
         page.reload(); wait(page, mode="phrases", token="term")
+        page.wait_for_function("document.querySelector('#word-rows').textContent.includes('term limits')", timeout=12000)
         assert "term limits" in page.locator("#word-rows").inner_text()
         page.locator('.mode-btn[data-term-mode="words"]').click()
         wait(page, mode="")
+        # Verify dual-model divergence SVG and opposite-sign badge
+        assert page.locator("#emotion-divergence-wrap svg.emotion-div-svg").is_visible()
+        assert "两模型结论方向相反" in page.locator("#emotion-divergence-wrap").inner_text()
+        assert "long-term" in page.locator("#loto-context-strip").inner_text()
         bounds(page, w, h); save(page, "03_同题用词与语气.png", w)
 
         page.locator("#loto-detail button").filter(has_text="排除该帖实验").click(); wait(page, exclude=hot)
         assert "17.3" in page.locator("#pinned-summary").inner_text()
         assert "83.6" in page.locator("#pinned-summary").inner_text()
         assert "35.5%" in page.locator("#emotion-rows").inner_text()
+        assert "分别出现在 long-term" not in page.locator("#loto-context-strip").inner_text()
         bounds(page, w, h); save(page, "04_固定词移除热帖.png", w)
 
         # Verify Liberal post-removal updates headline dynamically (never hardcodes Conservative).
@@ -343,12 +361,21 @@ with sync_playwright() as p:
         page.locator('[data-finding="dyad"]').click(); wait(page, panel="replies", lo="-7", hi="7")
         assert "9 / 18" in page.locator("#network-communities").inner_text()
         assert "0 / 512" in page.locator("#network-communities").inner_text()
+        assert "相近" in page.locator("#headline").inner_text()
         assert "3 次 →" in page.locator("#pair-preview").inner_text()
         assert page.locator("#reply-network-graph .net-node").count() >= 2
         # Confirm reply_terms has no 'does' or 'ag' noise.
         rt = page.locator("#reply-terms").inner_text().lower()
         assert "does (" not in rt and " ag (" not in rt, rt
         bounds(page, w, h); save(page, "05_跨组回复与实际对话.png", w)
+        # Dynamic headline check for min_history=6 and 10
+        page.locator("#min-history").select_option("6"); wait(page, min_history="6")
+        hl6 = page.locator("#headline").inner_text()
+        assert "相近" not in hl6 and "3 条" in hl6 and "9 条" in hl6, hl6
+        page.locator("#min-history").select_option("10"); wait(page, min_history="10")
+        hl10 = page.locator("#headline").inner_text()
+        assert "归零" in hl10 and "6 条" in hl10, hl10
+        page.locator("#min-history").select_option("5"); wait(page, min_history="")
 
         page.locator("#pair-more").click(); assert pair["a"] in page.locator("#drawer-title").inner_text()
         assert len(page.locator("#drawer-content .detail-quote").all()) == 6
@@ -363,6 +390,7 @@ with sync_playwright() as p:
         assert "暂无符合条件" not in page.locator("#pair-preview").inner_text()
         assert "相关用户：" in page.locator("#active-filters").inner_text()
         page.reload(); wait(page, user=recv_only, direction="cross")
+        page.wait_for_function("document.querySelector('#active-filters').textContent.includes('相关用户：')", timeout=12000)
         page.locator("#clear-author").click(); wait(page, user="")
 
         page.locator("#reply-matrix .matrix-cell").nth(1).click(); wait(page, direction="Liberal>Conservative")
@@ -390,8 +418,26 @@ with sync_playwright() as p:
         assert "1,103" in page.locator("#phase-grid").inner_text()
         assert "1,102" in page.locator("#phase-grid").inner_text()
         page.reload(); wait(page, panel="phase", sym="1")
+        page.wait_for_function("document.querySelector('#phase-grid').textContent.includes('1,103')", timeout=12000)
         assert "1,103" in page.locator("#phase-grid").inner_text()
         bounds(page, w, h); save(page, "09_大选对称日期复查.png", w)
+
+        page.locator('[data-finding="echo"]').click(); wait(page, panel="model", event="")
+        assert page.locator("#topic-map svg.topic-map-svg").is_visible()
+        # Programmatic brush across map from blank corner to confirm exact threads= filter button
+        page.locator("#topic-map").scroll_into_view_if_needed()
+        tmap_box = page.locator("#topic-map svg.topic-map-svg").bounding_box()
+        page.mouse.move(tmap_box["x"] + tmap_box["width"] * 0.05, tmap_box["y"] + tmap_box["height"] * 0.05)
+        page.mouse.down()
+        page.mouse.move(tmap_box["x"] + tmap_box["width"] * 0.95, tmap_box["y"] + tmap_box["height"] * 0.95, steps=6)
+        page.mouse.up()
+        page.wait_for_function("document.querySelector('#topic-brush-summary .brush-btn-primary') !== null", timeout=5000)
+        page.locator("#topic-brush-summary .brush-btn-primary").click()
+        page.wait_for_function("new URLSearchParams(location.search).has('threads') && !document.querySelector('#status').textContent.includes('正在更新')", timeout=12000)
+        assert "框选帖子：" in page.locator("#active-filters").inner_text()
+        page.locator("#active-filters button").filter(has_text="清除分析筛选").click()
+        wait(page, threads="")
+        bounds(page, w, h); save(page, "12_主题模型与媒体源.png", w)
 
         page.locator("#reset").click(); wait(page, panel="", event="", lo="", hi="", threshold="", sym="", mode="")
         for e, side, topic, panel in product(meta["events"], SIDES, [0, 2], ["words", "replies"]):
@@ -400,6 +446,7 @@ with sync_playwright() as p:
             bounds(page, w, h)
         page.goto(URL + "/?" + urlencode(dict(**small_params, panel="replies")))
         wait(page, panel="replies", topic="9", location="Liberal")
+        page.wait_for_function("document.querySelector('#network-communities').textContent.includes('3 / 3')", timeout=12000)
         assert "3 / 3" in page.locator("#network-communities").inner_text()
         save(page, "10_小样本比例.png", w)
         page.locator('[data-panel="overview"]').click(); wait(page, panel="")
@@ -409,7 +456,7 @@ with sync_playwright() as p:
         bounds(page, w, h); save(page, "11_小样本移除后.png", w)
         assert not errors, errors
         validated.append(
-            f"{w}×{h}：文本/双词短语(URL持久化)、双派移除动态标题、紧凑时间线+sym=1持久化、接收者节点user筛选、无停用词噪声、阈值、空样本、重置与16组边界版面全部通过"
+            f"{w}×{h}：文本/双词短语(URL持久化)、双情感模型分歧反转图、dynamic term语境、双派移除动态标题、紧凑时间线+sym=1持久化、min_history动态标题、接收者节点user筛选、t-SNE精确threads框选、无停用词噪声、阈值、空样本、重置与16组边界版面全部通过"
         )
         page.close()
     browser.close()
@@ -418,7 +465,7 @@ report = {
     "reply_api_cases": cases,
     "word_api_cases": word_cases,
     "bigram_api_cases": bigram_cases,
-    "invalid_conditions": 6,
+    "invalid_conditions": 8,
     "browser": validated,
     "term": {
         "before": [3, 51],

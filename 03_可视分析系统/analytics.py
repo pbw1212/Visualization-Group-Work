@@ -510,6 +510,71 @@ def sentiments(records, before, sent_col="sentiment_class"):
     return result
 
 
+def emotion_divergence(records, before, review_map=None):
+    """Compare VADER vs Twitter-RoBERTa negative-rate gap (Conservative - Liberal, pp) dynamically."""
+    rmap = review_map or {}
+    r_col = "roberta_class" if "roberta_class" in records.columns else "sentiment_class"
+    models = {}
+    for key, col in (("vader", "sentiment_class"), ("roberta", r_col)):
+        cur_stats = {}
+        bef_stats = {}
+        for side in SIDES:
+            gc = records[records.community == side]
+            gb = before[before.community == side]
+            nc, nb = len(gc), len(gb)
+            cur_stats[side] = (nc, (100.0 * int((gc[col] == "negative").sum()) / nc) if nc else None)
+            bef_stats[side] = (nb, (100.0 * int((gb[col] == "negative").sum()) / nb) if nb else None)
+        ln, lp = cur_stats["Liberal"]
+        cn, cp = cur_stats["Conservative"]
+        bln, blp = bef_stats["Liberal"]
+        bcn, bcp = bef_stats["Conservative"]
+        diff_pp = (cp - lp) if (cp is not None and lp is not None) else None
+        bef_diff_pp = (bcp - blp) if (bcp is not None and blp is not None) else None
+        models[key] = {
+            "lib_n": int(ln),
+            "con_n": int(cn),
+            "lib_neg_pct": lp,
+            "con_neg_pct": cp,
+            "diff_pp": diff_pp,
+            "before_lib_neg_pct": blp,
+            "before_con_neg_pct": bcp,
+            "before_diff_pp": bef_diff_pp,
+        }
+    vd = models["vader"]["diff_pp"]
+    rd = models["roberta"]["diff_pp"]
+    opposite = bool(vd is not None and rd is not None and ((vd > 0 and rd < 0) or (vd < 0 and rd > 0)))
+
+    dis_df = records[records["sentiment_class"] != records[r_col]]
+    items = []
+    for row in dis_df.itertuples():
+        cid = str(row.comment)
+        full = re.sub(r"\s+", " ", str(row.text)).strip()
+        rev = rmap.get(cid)
+        h_cls, h_note = (rev[0], rev[1]) if rev else ("", "")
+        vulgar = 1 if VULGAR_RE.search(full) else 0
+        excerpt = full[:280] + ("…" if len(full) > 280 else "")
+        items.append((0 if rev else 1, vulgar, abs(len(full) - 135), cid, {
+            "comment": cid,
+            "side": str(row.community),
+            "date": str(row.date),
+            "topic": int(row.topic),
+            "thread": str(row.thread),
+            "vader": str(row.sentiment_class),
+            "roberta": str(getattr(row, r_col)),
+            "human_class": h_cls,
+            "note": h_note,
+            "text": excerpt,
+        }))
+    items.sort(key=lambda x: x[:4])
+    return {
+        "models": models,
+        "opposite_sign": opposite,
+        "disagreement_count": int(len(dis_df)),
+        "total_comments": int(len(records)),
+        "disagreements": [x[-1] for x in items[:12]],
+    }
+
+
 def concordance(records, side, token, sent_col="sentiment_class"):
     """Read true snippets containing the selected token or phrase with unbiased ordering."""
     cohort = records.loc[(records.community == side) & token_mask(records, token)]

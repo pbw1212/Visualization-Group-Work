@@ -2,24 +2,36 @@
   "model_name": "cardiffnlp/twitter-roberta-base-sentiment-latest",
   "corpus_size": 5777,
   "corpus_vader_roberta_agreement": 0.5132,
-  "sampling_note": "复核集按 event × community × vader_class 12 层每层按帖轮询分散抽取 30 条（共 360 条，单人盲标隐藏算法标签与社区来源）；加权指标按各层总体规模 / 层内样本数逆概率还原。RoBERTa 的加权指标系基于同一 VADER 分层样本的 HT 估计，供相对比较参考。",
+  "sampling_note": "复核集按 event × community × vader_class 12 层每层按帖轮询分散抽取 30 条（共 360 条，单人盲标隐藏算法标签与社区来源）。精确轮询抽样导致小帖评论入样概率高于大帖，故采用 10,000 次蒙特卡洛 Rao-Blackwell 估计入样概率 π̂ 计算 Horvitz-Thompson 权重（1/π̂），并同时保留简化层权重（N_h/n_h）作对照。",
+  "weight_diagnostics": {
+    "mc_runs": 10000,
+    "method": "Rao-Blackwell conditional expectation (k_t / m_t) over thread-order permutations",
+    "min_pi_hat": 0.00211,
+    "max_pi_hat": 1.0,
+    "max_weight_ratio": 474.43,
+    "vader_diff_ht_minus_stratum_pp": -4.76,
+    "roberta_diff_ht_minus_stratum_pp": -10.8
+  },
   "models": {
     "vader": {
       "total": 360,
       "exact_agreement": 151,
       "exact_agreement_rate": 0.4194,
-      "weighted_exact_agreement_rate": 0.3939,
+      "weighted_exact_agreement_rate": 0.3463,
+      "stratum_weighted_exact_agreement_rate": 0.3939,
       "clear_total": 307,
       "clear_agreement": 151,
       "clear_agreement_rate": 0.4919,
-      "weighted_clear_agreement_rate": 0.4603,
+      "weighted_clear_agreement_rate": 0.4983,
+      "stratum_weighted_clear_agreement_rate": 0.4603,
       "macro_f1_clear": 0.4151,
       "by_class": {
         "negative": {
           "n_pred": 120,
           "agree": 104,
           "precision_all": 0.8667,
-          "weighted_precision_all": 0.8608,
+          "weighted_precision_all": 0.6766,
+          "stratum_weighted_precision_all": 0.8608,
           "clear_tp": 104,
           "clear_fp": 11,
           "clear_fn": 118,
@@ -31,7 +43,8 @@
           "n_pred": 120,
           "agree": 37,
           "precision_all": 0.3083,
-          "weighted_precision_all": 0.308,
+          "weighted_precision_all": 0.2256,
+          "stratum_weighted_precision_all": 0.308,
           "clear_tp": 37,
           "clear_fp": 58,
           "clear_fn": 32,
@@ -43,7 +56,8 @@
           "n_pred": 120,
           "agree": 10,
           "precision_all": 0.0833,
-          "weighted_precision_all": 0.0393,
+          "weighted_precision_all": 0.0466,
+          "stratum_weighted_precision_all": 0.0393,
           "clear_tp": 10,
           "clear_fp": 87,
           "clear_fn": 6,
@@ -86,18 +100,21 @@
       "total": 360,
       "exact_agreement": 236,
       "exact_agreement_rate": 0.6556,
-      "weighted_exact_agreement_rate": 0.6697,
+      "weighted_exact_agreement_rate": 0.5617,
+      "stratum_weighted_exact_agreement_rate": 0.6697,
       "clear_total": 307,
       "clear_agreement": 236,
       "clear_agreement_rate": 0.7687,
-      "weighted_clear_agreement_rate": 0.7825,
+      "weighted_clear_agreement_rate": 0.8085,
+      "stratum_weighted_clear_agreement_rate": 0.7825,
       "macro_f1_clear": 0.6795,
       "by_class": {
         "negative": {
           "n_pred": 203,
           "agree": 177,
           "precision_all": 0.8719,
-          "weighted_precision_all": 0.884,
+          "weighted_precision_all": 0.6694,
+          "stratum_weighted_precision_all": 0.884,
           "clear_tp": 177,
           "clear_fp": 18,
           "clear_fn": 45,
@@ -109,7 +126,8 @@
           "n_pred": 128,
           "agree": 49,
           "precision_all": 0.3828,
-          "weighted_precision_all": 0.4098,
+          "weighted_precision_all": 0.4163,
+          "stratum_weighted_precision_all": 0.4098,
           "clear_tp": 49,
           "clear_fp": 45,
           "clear_fn": 20,
@@ -121,7 +139,8 @@
           "n_pred": 29,
           "agree": 10,
           "precision_all": 0.3448,
-          "weighted_precision_all": 0.2129,
+          "weighted_precision_all": 0.2261,
+          "stratum_weighted_precision_all": 0.2129,
           "clear_tp": 10,
           "clear_fp": 8,
           "clear_fn": 6,
@@ -221,6 +240,455 @@
         },
         "model_agreement_rate": 0.4979
       }
+    }
+  },
+  "model_divergence": {
+    "eligible_pairs_count": 13,
+    "opposite_sign_count": 6,
+    "all_eligible_pairs": [
+      {
+        "event": "election",
+        "topic": 3,
+        "topic_name": "警务与抗议",
+        "n_L": 42,
+        "n_C": 122,
+        "vader_neg_L": 54.76,
+        "vader_neg_C": 40.16,
+        "vader_diff_pp": -14.6,
+        "roberta_neg_L": 69.05,
+        "roberta_neg_C": 63.93,
+        "roberta_diff_pp": -5.12,
+        "opposite_sign": false
+      },
+      {
+        "event": "election",
+        "topic": 4,
+        "topic_name": "选举与计票",
+        "n_L": 124,
+        "n_C": 1047,
+        "vader_neg_L": 34.68,
+        "vader_neg_C": 30.95,
+        "vader_diff_pp": -3.73,
+        "roberta_neg_L": 50.81,
+        "roberta_neg_C": 46.61,
+        "roberta_diff_pp": -4.2,
+        "opposite_sign": false
+      },
+      {
+        "event": "election",
+        "topic": 5,
+        "topic_name": "对外关系与安全调查",
+        "n_L": 62,
+        "n_C": 65,
+        "vader_neg_L": 24.19,
+        "vader_neg_C": 30.77,
+        "vader_diff_pp": 6.58,
+        "roberta_neg_L": 38.71,
+        "roberta_neg_C": 49.23,
+        "roberta_diff_pp": 10.52,
+        "opposite_sign": false
+      },
+      {
+        "event": "election",
+        "topic": 9,
+        "topic_name": "经济与财政",
+        "n_L": 60,
+        "n_C": 24,
+        "vader_neg_L": 36.67,
+        "vader_neg_C": 37.5,
+        "vader_diff_pp": 0.83,
+        "roberta_neg_L": 65.0,
+        "roberta_neg_C": 45.83,
+        "roberta_diff_pp": -19.17,
+        "opposite_sign": true
+      },
+      {
+        "event": "capitol",
+        "topic": 1,
+        "topic_name": "社会文化与种族教育",
+        "n_L": 57,
+        "n_C": 252,
+        "vader_neg_L": 50.88,
+        "vader_neg_C": 36.9,
+        "vader_diff_pp": -13.98,
+        "roberta_neg_L": 68.42,
+        "roberta_neg_C": 61.11,
+        "roberta_diff_pp": -7.31,
+        "opposite_sign": false
+      },
+      {
+        "event": "capitol",
+        "topic": 2,
+        "topic_name": "国会与弹劾",
+        "n_L": 465,
+        "n_C": 610,
+        "vader_neg_L": 36.13,
+        "vader_neg_C": 32.13,
+        "vader_diff_pp": -4.0,
+        "roberta_neg_L": 54.62,
+        "roberta_neg_C": 62.79,
+        "roberta_diff_pp": 8.17,
+        "opposite_sign": true
+      },
+      {
+        "event": "capitol",
+        "topic": 3,
+        "topic_name": "警务与抗议",
+        "n_L": 286,
+        "n_C": 179,
+        "vader_neg_L": 46.85,
+        "vader_neg_C": 43.58,
+        "vader_diff_pp": -3.27,
+        "roberta_neg_L": 63.29,
+        "roberta_neg_C": 73.74,
+        "roberta_diff_pp": 10.45,
+        "opposite_sign": true
+      },
+      {
+        "event": "capitol",
+        "topic": 4,
+        "topic_name": "选举与计票",
+        "n_L": 327,
+        "n_C": 497,
+        "vader_neg_L": 36.39,
+        "vader_neg_C": 37.02,
+        "vader_diff_pp": 0.63,
+        "roberta_neg_L": 64.83,
+        "roberta_neg_C": 57.55,
+        "roberta_diff_pp": -7.28,
+        "opposite_sign": true
+      },
+      {
+        "event": "capitol",
+        "topic": 5,
+        "topic_name": "对外关系与安全调查",
+        "n_L": 38,
+        "n_C": 92,
+        "vader_neg_L": 47.37,
+        "vader_neg_C": 43.48,
+        "vader_diff_pp": -3.89,
+        "roberta_neg_L": 60.53,
+        "roberta_neg_C": 66.3,
+        "roberta_diff_pp": 5.77,
+        "opposite_sign": true
+      },
+      {
+        "event": "capitol",
+        "topic": 7,
+        "topic_name": "法院与司法",
+        "n_L": 44,
+        "n_C": 38,
+        "vader_neg_L": 36.36,
+        "vader_neg_C": 28.95,
+        "vader_diff_pp": -7.41,
+        "roberta_neg_L": 65.91,
+        "roberta_neg_C": 55.26,
+        "roberta_diff_pp": -10.65,
+        "opposite_sign": false
+      },
+      {
+        "event": "capitol",
+        "topic": 8,
+        "topic_name": "总统竞选与政党交接",
+        "n_L": 53,
+        "n_C": 34,
+        "vader_neg_L": 33.96,
+        "vader_neg_C": 41.18,
+        "vader_diff_pp": 7.22,
+        "roberta_neg_L": 62.26,
+        "roberta_neg_C": 61.76,
+        "roberta_diff_pp": -0.5,
+        "opposite_sign": true
+      },
+      {
+        "event": "capitol",
+        "topic": 9,
+        "topic_name": "经济与财政",
+        "n_L": 32,
+        "n_C": 199,
+        "vader_neg_L": 40.62,
+        "vader_neg_C": 35.68,
+        "vader_diff_pp": -4.94,
+        "roberta_neg_L": 65.62,
+        "roberta_neg_C": 60.8,
+        "roberta_diff_pp": -4.82,
+        "opposite_sign": false
+      },
+      {
+        "event": "capitol",
+        "topic": 10,
+        "topic_name": "科技平台与内容治理",
+        "n_L": 59,
+        "n_C": 205,
+        "vader_neg_L": 32.2,
+        "vader_neg_C": 33.66,
+        "vader_diff_pp": 1.46,
+        "roberta_neg_L": 54.24,
+        "roberta_neg_C": 59.02,
+        "roberta_diff_pp": 4.78,
+        "opposite_sign": false
+      }
+    ],
+    "capitol_t2_detail": {
+      "n_L": 465,
+      "n_C": 610,
+      "n_C_after_exclude": 231,
+      "mcconnell_thread_ids": [
+        "T-cfb87e2af23bd8"
+      ],
+      "by_wmode": {
+        "comment": {
+          "vader": {
+            "lib_neg_pct": 36.1,
+            "con_neg_pct": 32.1,
+            "diff_pp": -4.0,
+            "con_neg_pct_after_exclude": 35.5,
+            "diff_pp_after_exclude": -0.63
+          },
+          "roberta": {
+            "lib_neg_pct": 54.6,
+            "con_neg_pct": 62.8,
+            "diff_pp": 8.16,
+            "con_neg_pct_after_exclude": 69.3,
+            "diff_pp_after_exclude": 14.64
+          }
+        },
+        "author": {
+          "vader": {
+            "lib_neg_pct": 37.5,
+            "con_neg_pct": 33.1,
+            "diff_pp": -4.37,
+            "con_neg_pct_after_exclude": 40.2,
+            "diff_pp_after_exclude": 2.73
+          },
+          "roberta": {
+            "lib_neg_pct": 55.8,
+            "con_neg_pct": 63.9,
+            "diff_pp": 8.12,
+            "con_neg_pct_after_exclude": 71.2,
+            "diff_pp_after_exclude": 15.41
+          }
+        },
+        "thread": {
+          "vader": {
+            "lib_neg_pct": 41.1,
+            "con_neg_pct": 42.0,
+            "diff_pp": 0.9,
+            "con_neg_pct_after_exclude": 42.7,
+            "diff_pp_after_exclude": 1.6
+          },
+          "roberta": {
+            "lib_neg_pct": 62.1,
+            "con_neg_pct": 71.0,
+            "diff_pp": 8.87,
+            "con_neg_pct_after_exclude": 71.7,
+            "diff_pp_after_exclude": 9.58
+          }
+        }
+      },
+      "loto_conservative": {
+        "vader": {
+          "n_threads": 18,
+          "min_diff_pp": -4.61,
+          "max_diff_pp": -0.63,
+          "n_negative": 18,
+          "n_positive": 0
+        },
+        "roberta": {
+          "n_threads": 18,
+          "min_diff_pp": 7.56,
+          "max_diff_pp": 14.64,
+          "n_negative": 0,
+          "n_positive": 18
+        }
+      },
+      "audit_subset": {
+        "n_total": 38,
+        "n_L": 22,
+        "n_C": 16,
+        "human_neg_L": 45.5,
+        "human_neg_C": 68.8,
+        "vader_exact_agree": 0.447,
+        "roberta_exact_agree": 0.711
+      },
+      "disagreements": [
+        {
+          "comment": "C-ebb1ee83531fd9",
+          "community": "Liberal",
+          "date": "2021-01-07",
+          "vader_class": "positive",
+          "roberta_class": "neutral",
+          "reviewed": true,
+          "human_class": "negative",
+          "note": "反讽",
+          "text": "Good for them. It's a lot easier on the rest of us if they just carve the swastika into their own forehead."
+        },
+        {
+          "comment": "C-fadf00b234d19f",
+          "community": "Liberal",
+          "date": "2021-01-05",
+          "vader_class": "positive",
+          "roberta_class": "neutral",
+          "reviewed": true,
+          "human_class": "mixed",
+          "note": "常规语境",
+          "text": "Great piece. The Repubs who oppose Trump on this one are only looking out for their self-interest."
+        },
+        {
+          "comment": "C-7b5a8300c2086b",
+          "community": "Liberal",
+          "date": "2020-12-31",
+          "vader_class": "neutral",
+          "roberta_class": "negative",
+          "reviewed": true,
+          "human_class": "negative",
+          "note": "常规语境",
+          "text": "It really is sad that he was taught that it was okay to treat human beings this way, let alone a significant other is in their life. It really says a lot about the Trump family."
+        },
+        {
+          "comment": "C-24d775646e642f",
+          "community": "Liberal",
+          "date": "2021-01-11",
+          "vader_class": "positive",
+          "roberta_class": "neutral",
+          "reviewed": true,
+          "human_class": "neutral",
+          "note": "常规语境",
+          "text": "I get that, but how long would the impeachment take? If it's just one article, are they bringing in a ton of discovery? I feel like we already have enough to convict? I'm thinking it would take 3days tops?"
+        },
+        {
+          "comment": "C-f0f5ad9345ce9a",
+          "community": "Conservative",
+          "date": "2021-01-13",
+          "vader_class": "positive",
+          "roberta_class": "neutral",
+          "reviewed": true,
+          "human_class": "negative",
+          "note": "常规语境",
+          "text": "Cocaine mitch on the deck flip flopping like a fish as usual"
+        },
+        {
+          "comment": "C-10255ef4d64a9a",
+          "community": "Conservative",
+          "date": "2021-01-11",
+          "vader_class": "positive",
+          "roberta_class": "negative",
+          "reviewed": true,
+          "human_class": "negative",
+          "note": "常规语境",
+          "text": "He's a shill. Busted out the Conan sword 😆 what a joke"
+        },
+        {
+          "comment": "C-53f5b08d9545ee",
+          "community": "Liberal",
+          "date": "2021-01-06",
+          "vader_class": "positive",
+          "roberta_class": "neutral",
+          "reviewed": true,
+          "human_class": "neutral",
+          "note": "缺语境",
+          "text": "Exile? They want Greenland, let them have Greenland."
+        },
+        {
+          "comment": "C-280164243bcb2c",
+          "community": "Conservative",
+          "date": "2021-01-09",
+          "vader_class": "neutral",
+          "roberta_class": "negative",
+          "reviewed": true,
+          "human_class": "negative",
+          "note": "缺语境",
+          "text": "She tried to start a military coup"
+        },
+        {
+          "comment": "C-7f7c8cd3d671b8",
+          "community": "Liberal",
+          "date": "2021-01-12",
+          "vader_class": "neutral",
+          "roberta_class": "negative",
+          "reviewed": true,
+          "human_class": "negative",
+          "note": "缺语境",
+          "text": "Garbage of a human being."
+        },
+        {
+          "comment": "C-2467c92b63e1a7",
+          "community": "Conservative",
+          "date": "2021-01-13",
+          "vader_class": "negative",
+          "roberta_class": "neutral",
+          "reviewed": true,
+          "human_class": "uncertain",
+          "note": "缺语境",
+          "text": "Will that stop them?"
+        },
+        {
+          "comment": "C-ee41245f447088",
+          "community": "Conservative",
+          "date": "2021-01-06",
+          "vader_class": "neutral",
+          "roberta_class": "negative",
+          "reviewed": true,
+          "human_class": "negative",
+          "note": "缺语境",
+          "text": "*to the swamp"
+        },
+        {
+          "comment": "C-b1009f0c52bc8e",
+          "community": "Conservative",
+          "date": "2021-01-01",
+          "vader_class": "positive",
+          "roberta_class": "neutral",
+          "reviewed": true,
+          "human_class": "uncertain",
+          "note": "缺语境+反讽",
+          "text": "Subtle lol"
+        },
+        {
+          "comment": "C-789bb0dc5882f6",
+          "community": "Liberal",
+          "date": "2021-01-02",
+          "vader_class": "negative",
+          "roberta_class": "neutral",
+          "reviewed": true,
+          "human_class": "uncertain",
+          "note": "缺语境",
+          "text": "Seriously"
+        },
+        {
+          "comment": "C-ea6f5a34007c21",
+          "community": "Liberal",
+          "date": "2021-01-11",
+          "vader_class": "positive",
+          "roberta_class": "negative",
+          "reviewed": true,
+          "human_class": "negative",
+          "note": "常规语境",
+          "text": "Jesus fuck I'm so sick of congress. They will file this shit with 9 days of his presidency left. But sat on their hands for almost a year to help the public during covid. I have friends who are being evicted from not being able to work because the government said they are not allowed to."
+        },
+        {
+          "comment": "C-6ed46f5ba762dc",
+          "community": "Conservative",
+          "date": "2021-01-03",
+          "vader_class": "positive",
+          "roberta_class": "neutral",
+          "reviewed": true,
+          "human_class": "neutral",
+          "note": "常规语境",
+          "text": "I mean the speaker vote is almost always down party lines. Why would a Republican (Democrat) actively vote for the opposition party to have the power of the speakership? Also, that’s usually one of the first votes to occur in a new Congress. I guess what I’m trying to say is that this isn’t news."
+        },
+        {
+          "comment": "C-3dfc1cb913775f",
+          "community": "Conservative",
+          "date": "2021-01-06",
+          "vader_class": "positive",
+          "roberta_class": "negative",
+          "reviewed": true,
+          "human_class": "negative",
+          "note": "常规语境",
+          "text": "I don't think you can put the genie back in the bottle so to speak, regarding populism. It's just too strong of a movement to ignore. Unless the message is simply \"we aren't democrats\" and/or \"we will fight socialism\", there isn't a very constructive message the traditional GOP can sell, in my opini"
+        }
+      ]
     }
   },
   "review_cases": [

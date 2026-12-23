@@ -22,9 +22,66 @@
           "p50": 0.08168,
           "p97_5": 0.09713
         },
+        "within_day_topic_shuffle_jaccard_pct": {
+          "p2_5": 0.07285,
+          "p50": 0.0883,
+          "p97_5": 0.10155
+        },
         "exact_shared_urls": 8,
         "paired_comment_urls": 0,
         "paired_comments_total": 0
+      },
+      "near_duplicate_check": {
+        "threshold": 0.85,
+        "pair_count": 3,
+        "unique_l_urls": 3,
+        "unique_c_urls": 3,
+        "same_domain_pairs": 1,
+        "examples": [
+          {
+            "cosine": 1.0,
+            "l_domain": "nytimes",
+            "c_domain": "nytimes",
+            "l_date": "2020-11-07",
+            "c_date": "2020-11-07",
+            "same_domain": true,
+            "snippet": "Full Live Results Biden Win Flip Trump Win Flip Senate tally includes 65 seats not up for election. Source: Vote totals "
+          },
+          {
+            "cosine": 0.997,
+            "l_domain": "politico",
+            "c_domain": "google",
+            "l_date": "2020-11-10",
+            "c_date": "2020-11-10",
+            "same_domain": false,
+            "snippet": "2020 Elections The secretary of State refused to acknowledge the outcome of the White House race. “We’re ready. The worl"
+          },
+          {
+            "cosine": 0.861,
+            "l_domain": "globalnews",
+            "c_domain": "apnews",
+            "l_date": "2020-11-09",
+            "c_date": "2020-11-09",
+            "same_domain": false,
+            "snippet": "Want to discuss? The U.S. Department of Justice official who oversees election crimes resigned in protest Monday after A"
+          }
+        ]
+      },
+      "paired_summary": {
+        "same_outlet_vs_same_article": {
+          "liberal_shared_domain_pct": 73.2,
+          "liberal_exact_url_pct": 11.3,
+          "liberal_same_outlet_diff_article_pct": 61.9,
+          "conservative_shared_domain_pct": 14.5,
+          "conservative_exact_url_pct": 0.3,
+          "conservative_same_outlet_diff_article_pct": 14.2,
+          "liberal_exact_url_shares": 8,
+          "conservative_exact_url_shares": 8
+        },
+        "paired_articles": 0,
+        "comment_weighted": null,
+        "article_equal_weighted": null,
+        "excluding_largest_article": null
       },
       "shared_urls": [
         {
@@ -171,9 +228,233 @@
           "p50": 0.12695,
           "p97_5": 0.14258
         },
+        "within_day_topic_shuffle_jaccard_pct": {
+          "p2_5": 0.10938,
+          "p50": 0.125,
+          "p97_5": 0.14258
+        },
         "exact_shared_urls": 14,
         "paired_comment_urls": 5,
         "paired_comments_total": 217
+      },
+      "near_duplicate_check": {
+        "threshold": 0.85,
+        "pair_count": 6,
+        "unique_l_urls": 6,
+        "unique_c_urls": 6,
+        "same_domain_pairs": 3,
+        "examples": [
+          {
+            "cosine": 1.0,
+            "l_domain": "lawandcrime",
+            "c_domain": "lawandcrime",
+            "l_date": "2021-01-03",
+            "c_date": "2021-01-04",
+            "same_domain": true,
+            "snippet": "Trump supporters with branded bus in December 2020. Did President Donald Trump break the law in asking Georgia Secretary"
+          },
+          {
+            "cosine": 1.0,
+            "l_domain": "forbes",
+            "c_domain": "forbes",
+            "l_date": "2021-01-10",
+            "c_date": "2021-01-10",
+            "same_domain": true,
+            "snippet": "In the wake of the U.S. Capitol attacks, scores of major corporations and banks have said they are altering or reviewing"
+          },
+          {
+            "cosine": 0.984,
+            "l_domain": "bbc",
+            "c_domain": "bbc",
+            "l_date": "2021-01-04",
+            "c_date": "2021-01-04",
+            "same_domain": true,
+            "snippet": "By Reality Check team News US President Donald Trump spent more than an hour on the phone to election officials in Georg"
+          },
+          {
+            "cosine": 0.97,
+            "l_domain": "washingtonpost",
+            "c_domain": "inquirer",
+            "l_date": "2021-01-03",
+            "c_date": "2021-01-03",
+            "same_domain": false,
+            "snippet": "President Trump urged fellow Republican Brad Raffensperger, the Georgia secretary of state, to “find” enough votes to ov"
+          },
+          {
+            "cosine": 0.966,
+            "l_domain": "yahoo",
+            "c_domain": "politico",
+            "l_date": "2021-01-11",
+            "c_date": "2021-01-11",
+            "same_domain": false,
+            "snippet": "LOS ANGELES — California is running so low on oxygen that officials are telling emergency crews to conserve supplies. Am"
+          }
+        ]
+      },
+      "paired_summary": {
+        "same_outlet_vs_same_article": {
+          "liberal_shared_domain_pct": 79.1,
+          "liberal_exact_url_pct": 8.9,
+          "liberal_same_outlet_diff_article_pct": 70.2,
+          "conservative_shared_domain_pct": 31.9,
+          "conservative_exact_url_pct": 0.5,
+          "conservative_same_outlet_diff_article_pct": 31.4,
+          "liberal_exact_url_shares": 14,
+          "conservative_exact_url_shares": 15
+        },
+        "paired_articles": 5,
+        "comment_weighted": {
+          "Liberal": {
+            "vader": {
+              "n": 55,
+              "negative": 27,
+              "neutral": 5,
+              "positive": 23,
+              "negative_pct": 49.1,
+              "neutral_pct": 9.1,
+              "positive_pct": 41.8
+            },
+            "roberta": {
+              "n": 55,
+              "negative": 39,
+              "neutral": 9,
+              "positive": 7,
+              "negative_pct": 70.9,
+              "neutral_pct": 16.4,
+              "positive_pct": 12.7
+            }
+          },
+          "Conservative": {
+            "vader": {
+              "n": 162,
+              "negative": 63,
+              "neutral": 36,
+              "positive": 63,
+              "negative_pct": 38.9,
+              "neutral_pct": 22.2,
+              "positive_pct": 38.9
+            },
+            "roberta": {
+              "n": 162,
+              "negative": 101,
+              "neutral": 46,
+              "positive": 15,
+              "negative_pct": 62.3,
+              "neutral_pct": 28.4,
+              "positive_pct": 9.3
+            }
+          }
+        },
+        "article_equal_weighted": {
+          "Liberal": {
+            "vader": {
+              "n_articles": 5,
+              "negative_pct": 37.7,
+              "neutral_pct": 4.8,
+              "positive_pct": 57.5
+            },
+            "roberta": {
+              "n_articles": 5,
+              "negative_pct": 66.7,
+              "neutral_pct": 25.2,
+              "positive_pct": 8.2
+            }
+          },
+          "Conservative": {
+            "vader": {
+              "n_articles": 5,
+              "negative_pct": 30.7,
+              "neutral_pct": 13.7,
+              "positive_pct": 55.6
+            },
+            "roberta": {
+              "n_articles": 5,
+              "negative_pct": 48.1,
+              "neutral_pct": 40.8,
+              "positive_pct": 11.1
+            }
+          }
+        },
+        "excluding_largest_article": {
+          "excluded_domain": "theguardian",
+          "excluded_title": "'Our souls are dead': how I survived a Chinese 're-education' camp for Uighurs",
+          "excluded_comments": 167,
+          "excluded_share_pct": 77.0,
+          "remaining_articles": 4,
+          "remaining_comments": 50,
+          "comment_weighted": {
+            "Liberal": {
+              "vader": {
+                "n": 15,
+                "negative": 5,
+                "neutral": 2,
+                "positive": 8,
+                "negative_pct": 33.3,
+                "neutral_pct": 13.3,
+                "positive_pct": 53.3
+              },
+              "roberta": {
+                "n": 15,
+                "negative": 9,
+                "neutral": 2,
+                "positive": 4,
+                "negative_pct": 60.0,
+                "neutral_pct": 13.3,
+                "positive_pct": 26.7
+              }
+            },
+            "Conservative": {
+              "vader": {
+                "n": 35,
+                "negative": 11,
+                "neutral": 6,
+                "positive": 18,
+                "negative_pct": 31.4,
+                "neutral_pct": 17.1,
+                "positive_pct": 51.4
+              },
+              "roberta": {
+                "n": 35,
+                "negative": 21,
+                "neutral": 10,
+                "positive": 4,
+                "negative_pct": 60.0,
+                "neutral_pct": 28.6,
+                "positive_pct": 11.4
+              }
+            }
+          },
+          "article_equal_weighted": {
+            "Liberal": {
+              "vader": {
+                "n_articles": 4,
+                "negative_pct": 33.3,
+                "neutral_pct": 4.2,
+                "positive_pct": 62.5
+              },
+              "roberta": {
+                "n_articles": 4,
+                "negative_pct": 64.6,
+                "neutral_pct": 27.1,
+                "positive_pct": 8.3
+              }
+            },
+            "Conservative": {
+              "vader": {
+                "n_articles": 4,
+                "negative_pct": 28.1,
+                "neutral_pct": 11.2,
+                "positive_pct": 60.6
+              },
+              "roberta": {
+                "n_articles": 4,
+                "negative_pct": 44.4,
+                "neutral_pct": 44.0,
+                "positive_pct": 11.7
+              }
+            }
+          }
+        }
       },
       "shared_urls": [
         {
@@ -232,12 +513,12 @@
           "top_words": {
             "Liberal": [
               {
-                "word": "echo",
+                "word": "chamber",
                 "l": 5,
                 "c": 0
               },
               {
-                "word": "chamber",
+                "word": "echo",
                 "l": 5,
                 "c": 0
               },
@@ -247,12 +528,12 @@
                 "c": 1
               },
               {
-                "word": "words",
+                "word": "banned",
                 "l": 4,
                 "c": 1
               },
               {
-                "word": "banned",
+                "word": "words",
                 "l": 4,
                 "c": 1
               }

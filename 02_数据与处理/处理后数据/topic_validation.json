@@ -1,0 +1,879 @@
+{
+  "bootstrap_stability": {
+    "n_runs": 25,
+    "subsample_fraction": 0.8,
+    "training_size_full": 11801,
+    "training_size_subsample": 9441,
+    "seed": 2026,
+    "mean_cosine_all_topics": 0.996,
+    "min_cosine_all_topics": 0.982,
+    "mean_jaccard12_all_topics": 0.953,
+    "per_topic": [
+      {
+        "id": 1,
+        "name": "社会文化与种族教育",
+        "cosine_mean": 0.996,
+        "cosine_min": 0.996,
+        "jaccard12_mean": 0.988,
+        "jaccard12_min": 0.846
+      },
+      {
+        "id": 2,
+        "name": "国会与弹劾",
+        "cosine_mean": 0.996,
+        "cosine_min": 0.995,
+        "jaccard12_mean": 0.963,
+        "jaccard12_min": 0.846
+      },
+      {
+        "id": 3,
+        "name": "警务与抗议",
+        "cosine_mean": 0.997,
+        "cosine_min": 0.996,
+        "jaccard12_mean": 0.932,
+        "jaccard12_min": 0.846
+      },
+      {
+        "id": 4,
+        "name": "选举与计票",
+        "cosine_mean": 0.997,
+        "cosine_min": 0.997,
+        "jaccard12_mean": 0.945,
+        "jaccard12_min": 0.846
+      },
+      {
+        "id": 5,
+        "name": "对外关系与安全调查",
+        "cosine_mean": 0.993,
+        "cosine_min": 0.982,
+        "jaccard12_mean": 0.933,
+        "jaccard12_min": 0.714
+      },
+      {
+        "id": 6,
+        "name": "新冠与公共卫生",
+        "cosine_mean": 0.997,
+        "cosine_min": 0.996,
+        "jaccard12_mean": 0.963,
+        "jaccard12_min": 0.846
+      },
+      {
+        "id": 7,
+        "name": "法院与司法",
+        "cosine_mean": 0.996,
+        "cosine_min": 0.996,
+        "jaccard12_mean": 0.945,
+        "jaccard12_min": 0.846
+      },
+      {
+        "id": 8,
+        "name": "总统竞选与政党交接",
+        "cosine_mean": 0.996,
+        "cosine_min": 0.989,
+        "jaccard12_mean": 0.969,
+        "jaccard12_min": 0.846
+      },
+      {
+        "id": 9,
+        "name": "经济与财政",
+        "cosine_mean": 0.995,
+        "cosine_min": 0.994,
+        "jaccard12_mean": 0.914,
+        "jaccard12_min": 0.846
+      },
+      {
+        "id": 10,
+        "name": "科技平台与内容治理",
+        "cosine_mean": 0.995,
+        "cosine_min": 0.994,
+        "jaccard12_mean": 0.982,
+        "jaccard12_min": 0.846
+      }
+    ],
+    "key_shifts_conservative_sym7": {
+      "election_t4": {
+        "canonical_pp": 32.5,
+        "min_pp": 31.6,
+        "p25_pp": 32.4,
+        "p50_pp": 32.6,
+        "p75_pp": 32.8,
+        "max_pp": 33.3,
+        "same_sign_runs": 25,
+        "total_runs": 25
+      },
+      "capitol_t10": {
+        "canonical_pp": 19.4,
+        "min_pp": 19.0,
+        "p25_pp": 19.3,
+        "p50_pp": 19.5,
+        "p75_pp": 19.8,
+        "max_pp": 19.9,
+        "same_sign_runs": 25,
+        "total_runs": 25
+      }
+    }
+  },
+  "confidence_audit": {
+    "overall_high_kw_ge2_rate": 1.0,
+    "overall_low_kw_ge2_rate": 0.79,
+    "overall_high_margin": 0.989,
+    "overall_low_margin": 0.017,
+    "per_topic": [
+      {
+        "id": 1,
+        "name": "社会文化与种族教育",
+        "n_unique_articles": 3417,
+        "conf_p10": 0.288,
+        "conf_p50": 0.45,
+        "conf_p90": 0.739,
+        "high10": {
+          "n": 10,
+          "mean_top1_share": 1.0,
+          "mean_margin_top1_top2": 1.0,
+          "kw_ge2_hit_rate": 1.0,
+          "examples": [
+            {
+              "date": "2020-10-22",
+              "domain": "spectator",
+              "confidence": 1.0,
+              "snippet": "Schools have a responsibility to maintain political neutrality. The Education Act (1996) states that governors and head "
+            },
+            {
+              "date": "2021-02-15",
+              "domain": "theepochtimes",
+              "confidence": 1.0,
+              "snippet": "21 course titled “A Pathway to Equitable Math Instruction,” which they say is designed to help them make use of “key too"
+            }
+          ]
+        },
+        "low10": {
+          "n": 10,
+          "mean_top1_share": 0.196,
+          "mean_margin_top1_top2": 0.012,
+          "kw_ge2_hit_rate": 0.8,
+          "examples": [
+            {
+              "date": "2021-01-23",
+              "domain": "apnews",
+              "confidence": 0.208,
+              "snippet": "LOS ANGELES (AP) — Larry King, the suspenders-sporting everyman whose broadcast interviews with world leaders, movie sta"
+            },
+            {
+              "date": "2020-12-26",
+              "domain": "amgreatness",
+              "confidence": 0.202,
+              "snippet": "The billionaire financier Charles Koch abandoned the Republican Party in the age of President Donald Trump, but he has r"
+            }
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "name": "国会与弹劾",
+        "n_unique_articles": 2963,
+        "conf_p10": 0.3,
+        "conf_p50": 0.474,
+        "conf_p90": 0.75,
+        "high10": {
+          "n": 10,
+          "mean_top1_share": 0.994,
+          "mean_margin_top1_top2": 0.988,
+          "kw_ge2_hit_rate": 1.0,
+          "examples": [
+            {
+              "date": "2021-02-19",
+              "domain": "washingtontimes",
+              "confidence": 1.0,
+              "snippet": "Lisa Murkowski, who has drawn their ire for her vote to convict former President Donald Trump in his second impeachment "
+            },
+            {
+              "date": "2021-01-13",
+              "domain": "dailycaller",
+              "confidence": 1.0,
+              "snippet": "Photo by Erin Scott-Pool/Getty Images The House of Representatives voted Wednesday to impeach President Donald Trump for"
+            }
+          ]
+        },
+        "low10": {
+          "n": 10,
+          "mean_top1_share": 0.191,
+          "mean_margin_top1_top2": 0.021,
+          "kw_ge2_hit_rate": 1.0,
+          "examples": [
+            {
+              "date": "2021-01-31",
+              "domain": "pewresearch",
+              "confidence": 0.198,
+              "snippet": "See our research on: Abortion | Afghanistan | COVID-19 See our research on: Abortion | Afghanistan | COVID-19 Donald Tru"
+            },
+            {
+              "date": "2021-02-22",
+              "domain": "businessinsider",
+              "confidence": 0.196,
+              "snippet": "Michael McCaul of Texas criticized Sen. Ted Cruz for flying to Cancun, Mexico, last week as winter storms crippled Texas"
+            }
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "name": "警务与抗议",
+        "n_unique_articles": 3793,
+        "conf_p10": 0.327,
+        "conf_p50": 0.548,
+        "conf_p90": 0.856,
+        "high10": {
+          "n": 10,
+          "mean_top1_share": 1.0,
+          "mean_margin_top1_top2": 1.0,
+          "kw_ge2_hit_rate": 1.0,
+          "examples": [
+            {
+              "date": "2020-09-14",
+              "domain": "dailycaller",
+              "confidence": 1.0,
+              "snippet": "Screenshot/YouTube/PennLive.com Several recent protests and riots across the United States have been sparked by the deat"
+            },
+            {
+              "date": "2020-09-14",
+              "domain": "pjmedia",
+              "confidence": 1.0,
+              "snippet": "On Sunday, police arrested a man who confessed to starting a brush fire with a Molotov cocktail in Portland. They booked"
+            }
+          ]
+        },
+        "low10": {
+          "n": 10,
+          "mean_top1_share": 0.191,
+          "mean_margin_top1_top2": 0.017,
+          "kw_ge2_hit_rate": 0.7,
+          "examples": [
+            {
+              "date": "2020-09-18",
+              "domain": "indianexpress",
+              "confidence": 0.201,
+              "snippet": "Republican strategist and convicted felon Roger Stone, whose 40-month prison sentence was commuted by President Donald T"
+            },
+            {
+              "date": "2020-09-15",
+              "domain": "thestreet",
+              "confidence": 0.199,
+              "snippet": "Another New Low for Trump's ICE Mainstream Media Article Yahoo News reports Women in ICE Detention Centers Were Reported"
+            }
+          ]
+        }
+      },
+      {
+        "id": 4,
+        "name": "选举与计票",
+        "n_unique_articles": 3457,
+        "conf_p10": 0.341,
+        "conf_p50": 0.554,
+        "conf_p90": 0.794,
+        "high10": {
+          "n": 10,
+          "mean_top1_share": 0.984,
+          "mean_margin_top1_top2": 0.969,
+          "kw_ge2_hit_rate": 1.0,
+          "examples": [
+            {
+              "date": "2020-11-21",
+              "domain": "gellerreport",
+              "confidence": 1.0,
+              "snippet": "Among the hundreds of thousands of reports of voter fraud, some so egregious it shakes our belief in the pillars of our "
+            },
+            {
+              "date": "2020-11-13",
+              "domain": "breitbart",
+              "confidence": 1.0,
+              "snippet": "The election integrity group True the Vote is suing Gov. Gretchen Whitmer (D-MI) and county officials in Wayne County, W"
+            }
+          ]
+        },
+        "low10": {
+          "n": 10,
+          "mean_top1_share": 0.203,
+          "mean_margin_top1_top2": 0.012,
+          "kw_ge2_hit_rate": 1.0,
+          "examples": [
+            {
+              "date": "2021-02-12",
+              "domain": "politico",
+              "confidence": 0.213,
+              "snippet": "California The Republican National Committee is sending $250,000 to help the state GOP force a vote over whether the fir"
+            },
+            {
+              "date": "2020-11-13",
+              "domain": "dailycaller",
+              "confidence": 0.21,
+              "snippet": "REUTERS/REUTERS/Eric Thayer Former Democratic Texas Rep. Beto O’Rourke wrote Republicans’ “powerful memes” harmed Democr"
+            }
+          ]
+        }
+      },
+      {
+        "id": 5,
+        "name": "对外关系与安全调查",
+        "n_unique_articles": 3105,
+        "conf_p10": 0.309,
+        "conf_p50": 0.501,
+        "conf_p90": 0.753,
+        "high10": {
+          "n": 10,
+          "mean_top1_share": 0.977,
+          "mean_margin_top1_top2": 0.958,
+          "kw_ge2_hit_rate": 1.0,
+          "examples": [
+            {
+              "date": "2020-10-21",
+              "domain": "nypost",
+              "confidence": 1.0,
+              "snippet": "The Department of Justice agrees with spy chief John Ratcliffe’s assessment that emails published by The Post from a lap"
+            },
+            {
+              "date": "2020-10-16",
+              "domain": "zerohedge",
+              "confidence": 1.0,
+              "snippet": "The recent New York Post bombshell reports on Hunter Biden's alleged laptop contents included a curious piece of evidenc"
+            }
+          ]
+        },
+        "low10": {
+          "n": 10,
+          "mean_top1_share": 0.198,
+          "mean_margin_top1_top2": 0.011,
+          "kw_ge2_hit_rate": 0.5,
+          "examples": [
+            {
+              "date": "2021-02-24",
+              "domain": "dailywire",
+              "confidence": 0.205,
+              "snippet": "In mid-December, a former adviser to Gov. Andrew Cuomo (D-NY) alleged that he had sexually harassed her while she worked"
+            },
+            {
+              "date": "2021-01-15",
+              "domain": "reut",
+              "confidence": 0.204,
+              "snippet": "The NRA filed for Chapter 11 protection in federal bankruptcy court in Dallas, and said it plans to reincorporate in Tex"
+            }
+          ]
+        }
+      },
+      {
+        "id": 6,
+        "name": "新冠与公共卫生",
+        "n_unique_articles": 3820,
+        "conf_p10": 0.351,
+        "conf_p50": 0.569,
+        "conf_p90": 0.837,
+        "high10": {
+          "n": 10,
+          "mean_top1_share": 1.0,
+          "mean_margin_top1_top2": 1.0,
+          "kw_ge2_hit_rate": 1.0,
+          "examples": [
+            {
+              "date": "2021-01-03",
+              "domain": "reuters",
+              "confidence": 1.0,
+              "snippet": "Centers for Disease Control and Prevention said it had administered 4,225,756 first doses of COVID-19 vaccines in the co"
+            },
+            {
+              "date": "2020-12-30",
+              "domain": "townhall",
+              "confidence": 1.0,
+              "snippet": "Source: AP Photo/Taimy Alvarez The World Health Organization's (WHO) Chief Scientist, Dr. Soumya Swaminathan, on Monday "
+            }
+          ]
+        },
+        "low10": {
+          "n": 10,
+          "mean_top1_share": 0.197,
+          "mean_margin_top1_top2": 0.016,
+          "kw_ge2_hit_rate": 0.6,
+          "examples": [
+            {
+              "date": "2021-01-04",
+              "domain": "electkevinkiley",
+              "confidence": 0.207,
+              "snippet": "As the Recall gets closer to qualifying, Gavin Newsom is becoming increasingly unhinged. He’s lashing out at us for “ref"
+            },
+            {
+              "date": "2021-01-25",
+              "domain": "independentsentinel",
+              "confidence": 0.206,
+              "snippet": "Democrats introduced HR1, a bill that will destroy our country. It nationalizes the vote, and makes every corrupt form o"
+            }
+          ]
+        }
+      },
+      {
+        "id": 7,
+        "name": "法院与司法",
+        "n_unique_articles": 1471,
+        "conf_p10": 0.312,
+        "conf_p50": 0.566,
+        "conf_p90": 0.822,
+        "high10": {
+          "n": 10,
+          "mean_top1_share": 0.995,
+          "mean_margin_top1_top2": 0.991,
+          "kw_ge2_hit_rate": 1.0,
+          "examples": [
+            {
+              "date": "2020-10-28",
+              "domain": "breitbart",
+              "confidence": 1.0,
+              "snippet": "Co-host Whoopi Goldberg on Tuesday’s broadcast of ABC’s “The View” suggested that Democrats impeach Supreme Court justic"
+            },
+            {
+              "date": "2020-09-26",
+              "domain": "townhall",
+              "confidence": 1.0,
+              "snippet": "Source: AP Photo/Alex Brandon President Trump nominated Judge Amy Coney Barrett, of the 7th Circuit Court of Appeals, to"
+            }
+          ]
+        },
+        "low10": {
+          "n": 10,
+          "mean_top1_share": 0.206,
+          "mean_margin_top1_top2": 0.031,
+          "kw_ge2_hit_rate": 1.0,
+          "examples": [
+            {
+              "date": "2020-09-02",
+              "domain": "theblaze",
+              "confidence": 0.216,
+              "snippet": "Seriously The California General Assembly — comprised of a Democratic supermajority — has advanced legislation that coul"
+            },
+            {
+              "date": "2021-02-24",
+              "domain": "hotair",
+              "confidence": 0.215,
+              "snippet": "A sequel to Ed’s post earlier in which Becerra continues to insist at length that he never sued any nuns to force them t"
+            }
+          ]
+        }
+      },
+      {
+        "id": 8,
+        "name": "总统竞选与政党交接",
+        "n_unique_articles": 3959,
+        "conf_p10": 0.298,
+        "conf_p50": 0.453,
+        "conf_p90": 0.697,
+        "high10": {
+          "n": 10,
+          "mean_top1_share": 0.99,
+          "mean_margin_top1_top2": 0.981,
+          "kw_ge2_hit_rate": 1.0,
+          "examples": [
+            {
+              "date": "2020-10-08",
+              "domain": "breitbart",
+              "confidence": 1.0,
+              "snippet": "People for the Ethical Treatment of Animals (PETA) has expressed its distaste with the “Truth Over Flies” fly swatter th"
+            },
+            {
+              "date": "2020-09-30",
+              "domain": "babylonbee",
+              "confidence": 1.0,
+              "snippet": "CLEVELAND, OH—After weeks of buildup, the Biden campaign ended the first presidential debate after just a few moments wh"
+            }
+          ]
+        },
+        "low10": {
+          "n": 10,
+          "mean_top1_share": 0.193,
+          "mean_margin_top1_top2": 0.011,
+          "kw_ge2_hit_rate": 0.8,
+          "examples": [
+            {
+              "date": "2021-01-31",
+              "domain": "americanthinker",
+              "confidence": 0.204,
+              "snippet": "Democrats have an amazing array of third-world dictator tricks targeting their Republican opponents. Item A is their bid"
+            },
+            {
+              "date": "2021-01-15",
+              "domain": "americas1stfreedom",
+              "confidence": 0.2,
+              "snippet": "by Charles C.W. Cooke - Wednesday, December 30, 2020 Well, here we go again. Once more, the fight is on to protect the S"
+            }
+          ]
+        }
+      },
+      {
+        "id": 9,
+        "name": "经济与财政",
+        "n_unique_articles": 2853,
+        "conf_p10": 0.302,
+        "conf_p50": 0.47,
+        "conf_p90": 0.74,
+        "high10": {
+          "n": 10,
+          "mean_top1_share": 1.0,
+          "mean_margin_top1_top2": 1.0,
+          "kw_ge2_hit_rate": 1.0,
+          "examples": [
+            {
+              "date": "2021-02-23",
+              "domain": "nationalreview",
+              "confidence": 1.0,
+              "snippet": "While congressional Democrats have rallied behind a bill to more than double the federal minimum wage (from $7.25 now to"
+            },
+            {
+              "date": "2020-09-11",
+              "domain": "thehill",
+              "confidence": 1.0,
+              "snippet": "The figures, which confirm earlier estimates from the Congressional Budget Office (CBO), show that the deficit is on tra"
+            }
+          ]
+        },
+        "low10": {
+          "n": 10,
+          "mean_top1_share": 0.196,
+          "mean_margin_top1_top2": 0.02,
+          "kw_ge2_hit_rate": 0.7,
+          "examples": [
+            {
+              "date": "2021-01-13",
+              "domain": "funker530",
+              "confidence": 0.204,
+              "snippet": "POWERED BY Problem: If your video player doesn't load within 5 seconds, your ad blocker or browser settings have hidden "
+            },
+            {
+              "date": "2020-12-08",
+              "domain": "nationalreview",
+              "confidence": 0.204,
+              "snippet": "Blinken for secretary of state, Jake Sullivan as national-security adviser, and Linda Thomas-Greenfield as ambassador to"
+            }
+          ]
+        }
+      },
+      {
+        "id": 10,
+        "name": "科技平台与内容治理",
+        "n_unique_articles": 2052,
+        "conf_p10": 0.313,
+        "conf_p50": 0.518,
+        "conf_p90": 0.826,
+        "high10": {
+          "n": 10,
+          "mean_top1_share": 1.0,
+          "mean_margin_top1_top2": 1.0,
+          "kw_ge2_hit_rate": 1.0,
+          "examples": [
+            {
+              "date": "2021-01-09",
+              "domain": "cnsnews",
+              "confidence": 1.0,
+              "snippet": "John Matze, CEO of Parler, the free speech-oriented Twitter alternative, responded Friday to the report that Apple might"
+            },
+            {
+              "date": "2021-01-10",
+              "domain": "theblaze",
+              "confidence": 1.0,
+              "snippet": "'...companies like Facebook and Twitter wield the unchecked power to remove people from platforms that have become indis"
+            }
+          ]
+        },
+        "low10": {
+          "n": 10,
+          "mean_top1_share": 0.203,
+          "mean_margin_top1_top2": 0.022,
+          "kw_ge2_hit_rate": 0.8,
+          "examples": [
+            {
+              "date": "2021-01-11",
+              "domain": "breitbart",
+              "confidence": 0.217,
+              "snippet": "Wall Street is slamming the lid shut on the coffers of its corporate political action committees and threatening pro-Tru"
+            },
+            {
+              "date": "2021-02-20",
+              "domain": "americanthinker",
+              "confidence": 0.213,
+              "snippet": "Most people believe there is only one “truth” and it is supported by facts. Biden said Democrats, “Choose truth over fac"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "comment_topic_alignment": {
+    "note": "评论默认继承所属新闻主题。此处直接用同一 TF-IDF+NMF 模型投影评论并核查 Top-14 关键词命中率；因短评论（如 'lol'、'source?'）缺少主题实词，同时报告全部评论与长实词评论（≥80 字符且命中词表 ≥3 词）两套口径。",
+    "all_comments": {
+      "n": 5736,
+      "nonzero_vocab_n": 5419,
+      "nonzero_vocab_rate": 0.945,
+      "argmax_match_rate_among_nonzero": 0.298,
+      "top2_match_rate_among_nonzero": 0.433,
+      "top3_match_rate_among_nonzero": 0.526,
+      "kw14_hit_rate": 0.226,
+      "mean_cosine_to_article": 0.474
+    },
+    "short_comments": {
+      "n": 2405,
+      "nonzero_vocab_n": 2089,
+      "nonzero_vocab_rate": 0.869,
+      "argmax_match_rate_among_nonzero": 0.202,
+      "top2_match_rate_among_nonzero": 0.317,
+      "top3_match_rate_among_nonzero": 0.422,
+      "kw14_hit_rate": 0.077,
+      "mean_cosine_to_article": 0.372
+    },
+    "substantive_comments": {
+      "n": 3282,
+      "nonzero_vocab_n": 3282,
+      "nonzero_vocab_rate": 1.0,
+      "argmax_match_rate_among_nonzero": 0.36,
+      "top2_match_rate_among_nonzero": 0.507,
+      "top3_match_rate_among_nonzero": 0.593,
+      "kw14_hit_rate": 0.338,
+      "mean_cosine_to_article": 0.539
+    },
+    "by_topic": [
+      {
+        "id": 1,
+        "name": "社会文化与种族教育",
+        "all_comments": {
+          "n": 368,
+          "nonzero_vocab_n": 361,
+          "nonzero_vocab_rate": 0.981,
+          "argmax_match_rate_among_nonzero": 0.568,
+          "top2_match_rate_among_nonzero": 0.803,
+          "top3_match_rate_among_nonzero": 0.906,
+          "kw14_hit_rate": 0.253,
+          "mean_cosine_to_article": 0.668
+        },
+        "substantive_comments": {
+          "n": 231,
+          "nonzero_vocab_n": 231,
+          "nonzero_vocab_rate": 1.0,
+          "argmax_match_rate_among_nonzero": 0.623,
+          "top2_match_rate_among_nonzero": 0.844,
+          "top3_match_rate_among_nonzero": 0.931,
+          "kw14_hit_rate": 0.329,
+          "mean_cosine_to_article": 0.713
+        }
+      },
+      {
+        "id": 2,
+        "name": "国会与弹劾",
+        "all_comments": {
+          "n": 1115,
+          "nonzero_vocab_n": 1027,
+          "nonzero_vocab_rate": 0.921,
+          "argmax_match_rate_among_nonzero": 0.248,
+          "top2_match_rate_among_nonzero": 0.384,
+          "top3_match_rate_among_nonzero": 0.533,
+          "kw14_hit_rate": 0.222,
+          "mean_cosine_to_article": 0.461
+        },
+        "substantive_comments": {
+          "n": 637,
+          "nonzero_vocab_n": 637,
+          "nonzero_vocab_rate": 1.0,
+          "argmax_match_rate_among_nonzero": 0.281,
+          "top2_match_rate_among_nonzero": 0.438,
+          "top3_match_rate_among_nonzero": 0.553,
+          "kw14_hit_rate": 0.327,
+          "mean_cosine_to_article": 0.508
+        }
+      },
+      {
+        "id": 3,
+        "name": "警务与抗议",
+        "all_comments": {
+          "n": 629,
+          "nonzero_vocab_n": 593,
+          "nonzero_vocab_rate": 0.943,
+          "argmax_match_rate_among_nonzero": 0.261,
+          "top2_match_rate_among_nonzero": 0.384,
+          "top3_match_rate_among_nonzero": 0.487,
+          "kw14_hit_rate": 0.126,
+          "mean_cosine_to_article": 0.437
+        },
+        "substantive_comments": {
+          "n": 357,
+          "nonzero_vocab_n": 357,
+          "nonzero_vocab_rate": 1.0,
+          "argmax_match_rate_among_nonzero": 0.286,
+          "top2_match_rate_among_nonzero": 0.431,
+          "top3_match_rate_among_nonzero": 0.527,
+          "kw14_hit_rate": 0.19,
+          "mean_cosine_to_article": 0.494
+        }
+      },
+      {
+        "id": 4,
+        "name": "选举与计票",
+        "all_comments": {
+          "n": 1995,
+          "nonzero_vocab_n": 1888,
+          "nonzero_vocab_rate": 0.946,
+          "argmax_match_rate_among_nonzero": 0.266,
+          "top2_match_rate_among_nonzero": 0.369,
+          "top3_match_rate_among_nonzero": 0.44,
+          "kw14_hit_rate": 0.302,
+          "mean_cosine_to_article": 0.445
+        },
+        "substantive_comments": {
+          "n": 1153,
+          "nonzero_vocab_n": 1153,
+          "nonzero_vocab_rate": 1.0,
+          "argmax_match_rate_among_nonzero": 0.362,
+          "top2_match_rate_among_nonzero": 0.478,
+          "top3_match_rate_among_nonzero": 0.551,
+          "kw14_hit_rate": 0.461,
+          "mean_cosine_to_article": 0.535
+        }
+      },
+      {
+        "id": 5,
+        "name": "对外关系与安全调查",
+        "all_comments": {
+          "n": 257,
+          "nonzero_vocab_n": 232,
+          "nonzero_vocab_rate": 0.903,
+          "argmax_match_rate_among_nonzero": 0.228,
+          "top2_match_rate_among_nonzero": 0.371,
+          "top3_match_rate_among_nonzero": 0.422,
+          "kw14_hit_rate": 0.101,
+          "mean_cosine_to_article": 0.444
+        },
+        "substantive_comments": {
+          "n": 125,
+          "nonzero_vocab_n": 125,
+          "nonzero_vocab_rate": 1.0,
+          "argmax_match_rate_among_nonzero": 0.24,
+          "top2_match_rate_among_nonzero": 0.448,
+          "top3_match_rate_among_nonzero": 0.504,
+          "kw14_hit_rate": 0.152,
+          "mean_cosine_to_article": 0.495
+        }
+      },
+      {
+        "id": 6,
+        "name": "新冠与公共卫生",
+        "all_comments": {
+          "n": 148,
+          "nonzero_vocab_n": 137,
+          "nonzero_vocab_rate": 0.926,
+          "argmax_match_rate_among_nonzero": 0.27,
+          "top2_match_rate_among_nonzero": 0.365,
+          "top3_match_rate_among_nonzero": 0.496,
+          "kw14_hit_rate": 0.176,
+          "mean_cosine_to_article": 0.492
+        },
+        "substantive_comments": {
+          "n": 64,
+          "nonzero_vocab_n": 64,
+          "nonzero_vocab_rate": 1.0,
+          "argmax_match_rate_among_nonzero": 0.422,
+          "top2_match_rate_among_nonzero": 0.5,
+          "top3_match_rate_among_nonzero": 0.641,
+          "kw14_hit_rate": 0.359,
+          "mean_cosine_to_article": 0.647
+        }
+      },
+      {
+        "id": 7,
+        "name": "法院与司法",
+        "all_comments": {
+          "n": 146,
+          "nonzero_vocab_n": 137,
+          "nonzero_vocab_rate": 0.938,
+          "argmax_match_rate_among_nonzero": 0.146,
+          "top2_match_rate_among_nonzero": 0.263,
+          "top3_match_rate_among_nonzero": 0.35,
+          "kw14_hit_rate": 0.096,
+          "mean_cosine_to_article": 0.35
+        },
+        "substantive_comments": {
+          "n": 83,
+          "nonzero_vocab_n": 83,
+          "nonzero_vocab_rate": 1.0,
+          "argmax_match_rate_among_nonzero": 0.193,
+          "top2_match_rate_among_nonzero": 0.301,
+          "top3_match_rate_among_nonzero": 0.398,
+          "kw14_hit_rate": 0.133,
+          "mean_cosine_to_article": 0.402
+        }
+      },
+      {
+        "id": 8,
+        "name": "总统竞选与政党交接",
+        "all_comments": {
+          "n": 484,
+          "nonzero_vocab_n": 469,
+          "nonzero_vocab_rate": 0.969,
+          "argmax_match_rate_among_nonzero": 0.277,
+          "top2_match_rate_among_nonzero": 0.505,
+          "top3_match_rate_among_nonzero": 0.593,
+          "kw14_hit_rate": 0.147,
+          "mean_cosine_to_article": 0.453
+        },
+        "substantive_comments": {
+          "n": 267,
+          "nonzero_vocab_n": 267,
+          "nonzero_vocab_rate": 1.0,
+          "argmax_match_rate_among_nonzero": 0.255,
+          "top2_match_rate_among_nonzero": 0.479,
+          "top3_match_rate_among_nonzero": 0.566,
+          "kw14_hit_rate": 0.187,
+          "mean_cosine_to_article": 0.45
+        }
+      },
+      {
+        "id": 9,
+        "name": "经济与财政",
+        "all_comments": {
+          "n": 315,
+          "nonzero_vocab_n": 308,
+          "nonzero_vocab_rate": 0.978,
+          "argmax_match_rate_among_nonzero": 0.474,
+          "top2_match_rate_among_nonzero": 0.627,
+          "top3_match_rate_among_nonzero": 0.675,
+          "kw14_hit_rate": 0.235,
+          "mean_cosine_to_article": 0.608
+        },
+        "substantive_comments": {
+          "n": 219,
+          "nonzero_vocab_n": 219,
+          "nonzero_vocab_rate": 1.0,
+          "argmax_match_rate_among_nonzero": 0.575,
+          "top2_match_rate_among_nonzero": 0.717,
+          "top3_match_rate_among_nonzero": 0.781,
+          "kw14_hit_rate": 0.324,
+          "mean_cosine_to_article": 0.684
+        }
+      },
+      {
+        "id": 10,
+        "name": "科技平台与内容治理",
+        "all_comments": {
+          "n": 279,
+          "nonzero_vocab_n": 267,
+          "nonzero_vocab_rate": 0.957,
+          "argmax_match_rate_among_nonzero": 0.419,
+          "top2_match_rate_among_nonzero": 0.498,
+          "top3_match_rate_among_nonzero": 0.588,
+          "kw14_hit_rate": 0.226,
+          "mean_cosine_to_article": 0.504
+        },
+        "substantive_comments": {
+          "n": 146,
+          "nonzero_vocab_n": 146,
+          "nonzero_vocab_rate": 1.0,
+          "argmax_match_rate_among_nonzero": 0.486,
+          "top2_match_rate_among_nonzero": 0.589,
+          "top3_match_rate_among_nonzero": 0.658,
+          "kw14_hit_rate": 0.349,
+          "mean_cosine_to_article": 0.563
+        }
+      }
+    ]
+  }
+}

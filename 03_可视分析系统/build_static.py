@@ -14,7 +14,7 @@ WEB = ROOT / "前端界面"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from server import EVENTS, SIDES, TITLE_TRANSLATIONS  # noqa: E402
+from server import EVENTS, REVIEW_MAP, SIDES, TITLE_TRANSLATIONS  # noqa: E402
 
 HF_README = """---
 title: The Reddit Review
@@ -50,6 +50,8 @@ def build_bundle(out_dir: Path, hf_readme: bool = False) -> None:
     sentiment_comparison = json.loads(sentiment_cmp_path.read_text(encoding="utf-8")) if sentiment_cmp_path.exists() else None
     topic_audit_path = DATA / "topic_audit.json"
     topic_audit = json.loads(topic_audit_path.read_text(encoding="utf-8")) if topic_audit_path.exists() else None
+    topic_val_path = DATA / "topic_validation.json"
+    topic_validation = json.loads(topic_val_path.read_text(encoding="utf-8")) if topic_val_path.exists() else None
     media_rob_path = DATA / "media_robustness.json"
     media_robustness = json.loads(media_rob_path.read_text(encoding="utf-8")) if media_rob_path.exists() else None
     sampling_sens_path = DATA / "sampling_sensitivity.json"
@@ -71,10 +73,12 @@ def build_bundle(out_dir: Path, hf_readme: bool = False) -> None:
             "sentiment_audit": sentiment_audit,
             "sentiment_comparison": sentiment_comparison,
             "topic_audit": topic_audit,
+            "topic_validation": topic_validation,
             "topic_space": topic_space_meta,
             "media_robustness": media_robustness,
             "sampling_sensitivity": sampling_sensitivity,
         },
+        "review_map": REVIEW_MAP,
         "topic_projection": {
             **topic_space_meta,
             "threads": topic_proj["threads"],
