@@ -188,7 +188,7 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
          token="", compare="", wmode="comment", pwin: int = 7,
          sentiment="", direction="", author="", target="", user="",
          location="", domain="", threshold: float = .8, min_history: int = 5,
-         sm="vader", emotion_scope="all", threads=""):
+         sm="vader", emotion_scope="all", threads="", flow: int = 0, scope=""):
     if (event not in EVENTS or not -7 <= lo <= hi <= 7
             or metric not in ("comments", "weighted", "shares", "authors")
             or pwin not in (3, 5, 7)
@@ -206,11 +206,9 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
         raise HTTPException(400, "分析条件不合法")
     sent_col = "roberta_class" if (sm == "roberta" and "roberta_class" in COMMENTS.columns) else "sentiment_class"
     excluded_ids = list(dict.fromkeys(t.strip() for t in exclude.split(",") if t.strip()))
-    if len(excluded_ids) > 10:
-        raise HTTPException(400, "单次最多移掉 10 篇帖子")
+    if scope not in ("", *SIDES) or not 0 <= flow <= 9:
+        raise HTTPException(400, "无效的社区或模型流向")
     brushed_ids = list(dict.fromkeys(t.strip() for t in threads.split(",") if t.strip()))
-    if len(brushed_ids) > 100:
-        raise HTTPException(400, "单次最多框选 100 篇帖子")
     for thread in (*excluded_ids, *brushed_ids, inspect):
         if thread and (thread not in THREAD_INDEX or THREAD_INDEX[thread]["event"] != event):
             raise HTTPException(400, "帖子不属于当前事件")
@@ -218,6 +216,13 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
     threads_norm = ",".join(brushed_ids)
     brushed_set = set(brushed_ids)
     original = COMMENTS[COMMENTS.event == event]
+    if scope:
+        original = original[original.community == scope]
+    if flow:
+        labels = ("positive", "neutral", "negative")
+        left, right = divmod(flow - 1, 3)
+        original = original[(original.sentiment_class == labels[left]) &
+                            (original.roberta_class == labels[right])]
     shares = SHARES[SHARES.event == event]
     edges = classify(REPLIES[REPLIES.event == event], threshold, min_history)
     all_edge_users = set(edges["source"]) | set(edges["target"])
@@ -407,7 +412,7 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
                   "author": author, "target": target, "user": user,
                   "location": location, "domain": domain, "threshold": threshold,
                   "min_history": min_history, "sm": sm, "emotion_scope": emotion_scope,
-                  "threads": threads_norm},
+                  "threads": threads_norm, "scope": scope, "flow": flow},
         "event": EVENTS[event],
         "dates": [(event_date + timedelta(days=d)).isoformat() for d in range(-7, 8)],
         "timeline": {"base": daily(baseline, metric, set(range(-7, 8)) - set(shares.offset.unique()) if metric == "shares" else set()),
@@ -430,6 +435,14 @@ def view(event="election", lo: int = 0, hi: int = 0, metric="comments",
         "phase_robustness": PHASE_ROBUSTNESS,
         "missing_days": sorted(set(range(-7, 8)) - set(shares.offset)),
     }
+
+
+@app.get("/data.json")
+@lru_cache(maxsize=1)
+def review_data():
+    from fastapi.responses import JSONResponse
+    from review_data import payload_for_review
+    return JSONResponse(payload_for_review(EVENTS, REVIEW_MAP, SIDES, TITLE_TRANSLATIONS))
 
 
 @app.get("/")

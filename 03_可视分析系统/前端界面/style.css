@@ -41,8 +41,8 @@
   --font-display: "Bodoni MT", "Baskerville Old Face", "Baskerville", "Sitka Display", Georgia, "Times New Roman", serif;
   --font-serif-cn: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
   --font-editorial-en: Georgia, "Palatino Linotype", "Times New Roman", serif;
-  --font-sans: "Franklin Gothic Book", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
-  --font-sans-mid: "Franklin Gothic Medium", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-sans: "Franklin Gothic Book", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-sans-mid: "Franklin Gothic Medium", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace;
 
   font-family: var(--font-sans);

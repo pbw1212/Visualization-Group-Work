@@ -6,7 +6,12 @@
   <title>The Reddit Review</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%239a1b22'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='%23ffffff'%3ER%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="/assets/style.css">
+  <script>if (!location.search || new URLSearchParams(location.search).has("explore")) document.documentElement.className="exploring"</script>
+  <link rel="stylesheet" href="/assets/explore.css">
+  <script defer src="/assets/linking.js"></script>
+  <script defer src="/assets/topic-link.js"></script>
   <script defer src="/assets/app.js"></script>
+  <script type="module" src="/assets/explore.js"></script>
 </head>
 <body data-active-panel="overview">
   <div class="edition-frame" aria-hidden="true"></div>
@@ -48,6 +53,7 @@
         </nav>
 
         <nav class="analysis-tabs" aria-label="切换分析板块">
+          <a id="return-desk" href="./" style="color:inherit;white-space:nowrap">综合探索</a>
           <button data-panel="overview" class="active" type="button" aria-pressed="true"><i lang="en">01</i>讨论概览</button>
           <button data-panel="words" type="button" aria-pressed="false"><i lang="en">02</i>同题用词</button>
           <button data-panel="phase" type="button" aria-pressed="false"><i lang="en">03</i>事件前后</button>
@@ -98,6 +104,11 @@
       </section>
 
       <!-- ─── 3. COORDINATED UPPER SPREAD (FULL ON 01, COMPACT ON 02-05) ─── -->
+      <section id="linked-strip" aria-label="跨专题联动">
+        <div><strong id="linked-title"></strong><span id="linked-summary"></span></div>
+        <div id="linked-days"></div>
+        <div id="linked-actions"><button id="link-only">仅看选区</button><button id="link-clear">清除选区</button></div>
+      </section>
       <div id="upper-views" class="spread main-views">
         <section class="col-left timeline" aria-labelledby="timeline-heading">
           <div class="sec-head">
@@ -652,5 +663,6 @@
   </aside>
 
   <div id="tooltip" role="tooltip" hidden></div>
+<main id="desk">正在读取讨论样本…</main>
 </body>
 </html>

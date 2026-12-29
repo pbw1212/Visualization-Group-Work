@@ -1524,8 +1524,8 @@
             roberta_class: String(row[11] || row[9]),
             text,
             domain: tInfo ? tInfo.domain : "",
-            token_set: extractUnigramsSet(text),
-            bigram_set: extractBigramsSet(text),
+            token_set: row[12] ? new Set(row[12]) : extractUnigramsSet(text),
+            bigram_set: row[13] ? new Set(row[13]) : extractBigramsSet(text),
           };
           commentIndex.set(obj.comment, obj);
           let arr = commentsByEvent.get(obj.event);
@@ -1711,9 +1711,6 @@
         excludedIds.push(tid);
       }
     }
-    if (excludedIds.length > 10) {
-      return { status: 400, payload: { detail: "单次最多移掉 10 篇帖子" } };
-    }
     for (const tid of [...excludedIds, inspect]) {
       if (tid && (!ds.threadIndex.has(tid) || ds.threadIndex.get(tid).event !== event)) {
         return { status: 400, payload: { detail: "帖子不属于当前事件" } };
@@ -1729,9 +1726,6 @@
         brushedIds.push(tid);
       }
     }
-    if (brushedIds.length > 100) {
-      return { status: 400, payload: { detail: "单次最多框选 100 篇帖子" } };
-    }
     for (const tid of brushedIds) {
       if (!ds.threadIndex.has(tid) || ds.threadIndex.get(tid).event !== event) {
         return { status: 400, payload: { detail: "帖子不属于当前事件" } };
@@ -1740,7 +1734,14 @@
     const excludeNorm = excludedIds.join(",");
     const threadsNorm = brushedIds.join(",");
 
-    const original = ds.commentsByEvent.get(event) || [];
+    const scope = params.get("scope") || "";
+    const flow = Number(params.get("flow") || 0);
+    if ((scope && !SIDES.includes(scope)) || !Number.isInteger(flow) || flow < 0 || flow > 9)
+      return {status:400,payload:{detail:"无效的社区或模型流向"}};
+    const labels = ["positive", "neutral", "negative"];
+    const original = (ds.commentsByEvent.get(event) || []).filter(r =>
+      (!scope || r.community === scope) && (!flow ||
+      (r.sentiment_class === labels[Math.floor((flow-1)/3)] && r.roberta_class === labels[(flow-1)%3])));
     const shares = ds.sharesByEvent.get(event) || [];
     const edges = classifyEdges(ds.repliesByEvent.get(event) || [], threshold, minHistory);
 
@@ -2060,7 +2061,7 @@
           event, lo, hi, metric, topic, side, exclude: excludeNorm, inspect,
           token, compare, wmode, pwin, sentiment, direction, author, target, user,
           location, domain, threshold, min_history: minHistory, sm,
-          emotion_scope: emotionScope, threads: threadsNorm,
+          emotion_scope: emotionScope, threads: threadsNorm, scope, flow,
         },
         event: eventInfo,
         dates,

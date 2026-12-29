@@ -159,7 +159,7 @@ with sync_playwright() as p:
         page = browser.new_page(viewport={"width": w, "height": h})
         errors = []
         page.on("pageerror", lambda err: errors.append(str(err)))
-        page.goto(URL)
+        page.goto(URL + "/?panel=overview")
         ready(page)
         count(page, 579); bounds(page, w, h)
         if w == 1440: page.screenshot(path=str(OUT / "01_讨论概览.png"), full_page=True)

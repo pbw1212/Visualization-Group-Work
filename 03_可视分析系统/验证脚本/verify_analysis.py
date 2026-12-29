@@ -276,7 +276,7 @@ with sync_playwright() as p:
         page = browser.new_page(viewport={"width": w, "height": h})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(URL); wait(page)
+        page.goto(URL + "/?panel=overview"); wait(page)
 
         # Build a text analysis through actual interface controls.
         page.locator('[data-event="capitol"]').click(); wait(page, event="capitol")
@@ -320,7 +320,7 @@ with sync_playwright() as p:
         page.locator('#words-panel .side-btn[data-side="Liberal"]').click(); wait(page, side="Liberal")
         lib_top = page.locator("#word-rows .word-row").first.get_attribute("data-word")
         page.locator(f'.word-row[data-word="{lib_top}"]').click(); wait(page, token=lib_top)
-        page.locator('[data-panel="overview"]').click(); wait(page, panel="")
+        page.locator('[data-panel="overview"]').click(); wait(page, panel="overview")
         page.locator("#toggle").click(); wait(page)
         assert "排除" in page.locator("#headline").inner_text()
         assert "自由派" in page.locator("#headline").inner_text()
@@ -439,7 +439,7 @@ with sync_playwright() as p:
         wait(page, threads="")
         bounds(page, w, h); save(page, "12_主题模型与媒体源.png", w)
 
-        page.locator("#reset").click(); wait(page, panel="", event="", lo="", hi="", threshold="", sym="", mode="")
+        page.locator("#reset").click(); wait(page, panel="overview", event="", lo="", hi="", threshold="", sym="", mode="")
         for e, side, topic, panel in product(meta["events"], SIDES, [0, 2], ["words", "replies"]):
             page.goto(URL + "/?" + urlencode(dict(event=e, lo=7, hi=7, topic=topic, side=side, panel=panel)))
             wait(page, panel=panel)
@@ -449,7 +449,7 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector('#network-communities').textContent.includes('3 / 3')", timeout=12000)
         assert "3 / 3" in page.locator("#network-communities").inner_text()
         save(page, "10_小样本比例.png", w)
-        page.locator('[data-panel="overview"]').click(); wait(page, panel="")
+        page.locator('[data-panel="overview"]').click(); wait(page, panel="overview")
         page.locator("#toggle").click(); wait(page, exclude=small_thread)
         page.locator('[data-panel="replies"]').click(); wait(page, panel="replies")
         assert "没有双方均可分组的直接回复" in page.locator("#network-coverage").inner_text()

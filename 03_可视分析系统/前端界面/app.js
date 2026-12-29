@@ -1,3 +1,4 @@
+if (!document.documentElement.classList.contains("exploring")) {
 const BLUE = "#2f5275", RED = "#9e3834", ACCENT = "#9a1b22", INK = "#111110", MUTED = "#6e6d68";
 const SHIFT_UP = "#2d6a5f", SHIFT_DOWN = "#9a6b2f";
 const SIDES = ["Liberal", "Conservative"];
@@ -11,7 +12,7 @@ const DEFAULT = {
   token: "", compare: "", wmode: "comment", pwin: 7,
   sentiment: "", direction: "", author: "", target: "", user: "",
   location: "", domain: "", threshold: 0.8, min_history: 5, sm: "vader",
-  emotion_scope: "all", threads: "", sym: false, mode: "words", scale: "main"
+  emotion_scope: "all", threads: "", scope:"", flow:0, sym: false, mode: "words", scale: "main"
 };
 const CLIENT_ONLY_KEYS = ["same", "panel", "sym", "mode", "scale"];
 const METRICS = { comments: "评论数", weighted: "加权估算评论", shares: "新闻分享帖", authors: "发言人数" };
@@ -19,8 +20,8 @@ const WMODE_LABEL = { comment: "评论等权", author: "作者等权", thread: "
 const WMODE_UNIT = { comment: "每千条评论", author: "作者均‰", thread: "帖子均‰" };
 const EMOTION_CN = { negative: "负面", neutral: "中性", positive: "正面" };
 const EMOTION_KEYS = ["negative", "neutral", "positive"];
-const FACET_KEYS = ["token", "sentiment", "direction", "author", "target", "user", "location", "domain", "threads"];
-const CLEAR_FACETS = { token: "", sentiment: "", direction: "", author: "", target: "", user: "", location: "", domain: "", threads: "" };
+const FACET_KEYS = ["scope","flow","token", "sentiment", "direction", "author", "target", "user", "location", "domain", "threads"];
+const CLEAR_FACETS = { scope:"",flow:0, token: "", sentiment: "", direction: "", author: "", target: "", user: "", location: "", domain: "", threads: "" };
 const SCALE_LABEL = { main: "主样本 8 帖/日", nested32: "嵌套 32 帖/日", full: "全量 4,099 帖" };
 const TOPIC_COLORS = {
   0: "#9a9891", 1: "#6b5b7b", 2: "#3c546a", 3: "#8c4a32", 4: "#9e3834",
@@ -53,6 +54,27 @@ let lotoHoverId = null, lotoSort = "count", stabMetric = "top_share";
 const activeScaleView = () => (state.scale !== "main" ? (meta?.sampling_sensitivity?.scale_views?.[state.scale]?.[state.event] || null) : null);
 const brushedIds = () => (state.threads ? state.threads.split(",").filter(Boolean) : []);
 
+let linkedTotals=null,linkedFrame=0;
+const linked = createTopicLink({
+  drawOverlay:totals=>{
+    linkedTotals=totals;
+    cancelAnimationFrame(linkedFrame);
+    linkedFrame=requestAnimationFrame(drawTimeline);
+  },
+  stateOf:()=>data?state:null,
+  lookup:id=>topicName(id),
+  phaseSkip:()=>state.sym&&data?.phase_symmetric?new Set(data.missing_days.flatMap(d=>[d,-d])):new Set(),
+  selection:()=>mapBrushIds,
+  filterDays:(lo,hi)=>commit({lo,hi}),
+  select:(ids,apply)=>{
+    if(apply){commit({threads:ids.join(","),inspect:""});return}
+    mapBrushIds=ids.length?ids:null;
+    if(!ids.length&&state.inspect){commit({inspect:""});return}
+    if(state.panel==="model")renderTopicMap();
+    byId("reset").disabled = !mapBrushIds?.length && Object.keys(DEFAULT).every(k=>state[k]===DEFAULT[k]);
+    saveURL();linked.refresh();
+  }
+});
 function modelTooltip() {
   const cmp = meta?.sentiment_comparison?.models?.[state.sm];
   if (cmp) {
@@ -73,9 +95,19 @@ function modelTooltip() {
   return `VADER 英文情感词典自动判定\n${audit.total} 条盲标分层复核总一致率 ${allPct}%（负面精确率 ${negPct}%、正面精确率 ${posPct}%）`;
 }
 
+let deskPin="";
 function readState() {
   const q = new URLSearchParams(location.search);
   const s = { ...DEFAULT };
+  const picks=(q.get("picked")||"").split(",").filter(id=>/^T-[a-f0-9]+$/.test(id))
+  mapBrushIds=picks.length?picks:null
+  activePairIdx=Math.max(0,parseInt(q.get("pair"),10)||0)
+  topicColorMode=q.get("colors")==="topic"?"topic":"side"
+  lotoSort=q.get("sortBy")==="impact"?"impact":"count"
+  if([...document.querySelectorAll(".stab-metric-btn")].some(b=>b.dataset.stab===q.get("stab")))stabMetric=q.get("stab")
+  deskPin=q.get("pin")||""
+  if(SIDES.includes(q.get("scope")))s.scope=q.get("scope");
+  if(/^[1-9]$/.test(q.get("flow")))s.flow=Number(q.get("flow"));
   if (q.has("event") && meta.events[q.get("event")]) s.event = q.get("event");
   if (q.has("metric") && METRICS[q.get("metric")]) s.metric = q.get("metric");
   if (SIDES.includes(q.get("side"))) s.side = q.get("side");
@@ -110,13 +142,25 @@ function readState() {
 }
 
 function saveURL() {
-  const q = new URLSearchParams();
+  const q = new URLSearchParams({panel:state.panel});
   for (const [key, value] of Object.entries(state)) {
     if (value !== DEFAULT[key]) {
       if (key === "same" || key === "sym") q.set(key, "1");
       else q.set(key, String(value));
     }
   }
+  if(mapBrushIds?.length)q.set("picked",mapBrushIds.join(","))
+  if(activePairIdx)q.set("pair",activePairIdx)
+  q.set("colors",topicColorMode);q.set("sortBy",lotoSort);q.set("stab",stabMetric)
+  if(deskPin)q.set("pin",deskPin)
+  const desk=new URLSearchParams({explore:state.event,lo:state.lo,hi:state.hi,side:SIDES.indexOf(state.scope)+1,focusSide:state.side})
+  ReviewLink.put(desk,{...state,colors:topicColorMode,sortBy:lotoSort,pair:activePairIdx,stab:stabMetric})
+  if(state.threads)desk.set("threads",state.threads)
+  if(state.exclude)desk.set("removed",state.exclude)
+  if(mapBrushIds?.length)desk.set("picked",mapBrushIds.join(","))
+  if(state.flow)desk.set("flow",state.flow)
+  if(deskPin)desk.set("pin",deskPin)
+  byId("return-desk").href="?"+desk
   try {
     history.replaceState(null, "", location.pathname + (q.size ? "?" + q : ""));
   } catch {}
@@ -125,6 +169,7 @@ function saveURL() {
 function commit(change, options = {}) {
   const next = { ...state, ...change };
   if ("event" in change && change.event !== state.event) {
+    for(const k of ["inspect","exclude","author","target","user","domain"])if(!(k in change))next[k]="";
     if (!("sym" in change)) next.sym = false;
     if (!("compare" in change)) next.compare = "";
     if (!("threads" in change)) next.threads = "";
@@ -135,15 +180,18 @@ function commit(change, options = {}) {
   if ("token" in change && !change.token && !("compare" in change)) {
     next.compare = "";
   }
-  if (JSON.stringify(next) === JSON.stringify(state)) return;
-  if (!options.skipUndo) undoStack.push({ ...state });
+  if (JSON.stringify(next) === JSON.stringify(state)) {
+    if(change===DEFAULT){mapBrushIds=null;saveURL();render()}
+    return;
+  }
+  if (!options.skipUndo) undoStack.push({ ...state, _selection:mapBrushIds?.slice(), _pair:activePairIdx });
   if (!options.keyboard) keyAnchor = keyCursor = null;
   if ("event" in change && change.event !== state.event) {
     activePairIdx = 0;
     mapBrushIds = null;
     lotoHoverId = null;
   }
-  if ("threads" in change && change.threads !== state.threads) {
+  if (change===DEFAULT || ("threads" in change && change.threads !== state.threads)) {
     mapBrushIds = null;
   }
   if (["topic", "token", "compare", "side", "lo", "hi", "wmode"].some(k => k in change)) {
@@ -154,12 +202,13 @@ function commit(change, options = {}) {
   }
   const serverKeys = Object.keys(state).filter(k => !CLIENT_ONLY_KEYS.includes(k));
   const needsFetch = !data || serverKeys.some(k => next[k] !== state[k]);
+  if(next.panel!==state.panel)history.pushState(null,"",location.href)
   state = next;
   if (needsFetch) {
-    refresh();
+    saveURL();refresh();
   } else {
     saveURL();
-    render();
+    if(!loading)render();
   }
 }
 
@@ -168,7 +217,7 @@ async function apiGet(path, options) {
   return fetch(path, options);
 }
 
-async function refresh(recover = true) {
+async function refresh() {
   const reqToken = ++serial;
   request?.abort();
   request = new AbortController();
@@ -179,11 +228,8 @@ async function refresh(recover = true) {
   const q = new URLSearchParams(Object.entries(state).filter(([k]) => !CLIENT_ONLY_KEYS.includes(k)));
   try {
     const response = await apiGet("/api/view?" + q, { signal: request.signal });
+    if(reqToken!==serial)return;
     if (!response.ok) {
-      if (response.status === 400 && recover && (state.inspect || state.exclude || state.threads || state.author || state.target || state.user)) {
-        Object.assign(state, { inspect: "", exclude: "", threads: "", author: "", target: "", user: "" });
-        return refresh(false);
-      }
       throw Error("查询失败 (" + response.status + ")");
     }
     const result = await response.json();
@@ -236,7 +282,7 @@ function directionName(d) {
 }
 function facetCommit(change) {
   const metric = state.metric === "weighted" ? "weighted" : "comments";
-  commit({ ...change, metric, inspect: "" });
+  commit({ ...change, metric });
 }
 function svgEl(tag, attrs = {}, textContent) {
   const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -355,6 +401,8 @@ function drawHatchedRect(ctx, x, y, w, h, strokeColor, alpha = 0.24) {
   ctx.restore();
 }
 
+// Rebase interrupted transitions on the last heights actually drawn.
+let barHeights=[],barFrom=[],barKey="",barStart=0,barFrame;
 function drawTimeline() {
   if (!data) return;
   const canvas = byId("timeline-chart");
@@ -426,6 +474,15 @@ function drawTimeline() {
   const curSeries = useSvTimeline ? (state.metric === "authors" ? sv.daily_authors : sv.daily_comments) : current;
   const maxBaseForScale = useSvTimeline ? curSeries : base;
   const common = axisMax(SIDES.flatMap(c => maxBaseForScale[c]));
+  const key=JSON.stringify([state.event,state.same,state.metric,state.scale,curSeries,maxBaseForScale]);
+  if(key!==barKey){
+    barFrom=barHeights.slice();
+    barKey=key;barStart=performance.now();
+  }
+  const t=barFrom.length&&!drag&&!matchMedia("(prefers-reduced-motion: reduce)").matches
+    ?Math.min(1,(performance.now()-barStart)/315):1;
+  cancelAnimationFrame(barFrame);
+  if(t<1)barFrame=requestAnimationFrame(drawTimeline);
   SIDES.forEach((side, row) => {
     const color = COL[side];
     const rowTop = topPad + rowHeight * row;
@@ -463,6 +520,7 @@ function drawTimeline() {
       const isSymSkipped = symSkip.has(dOff);
       const inPwin = Math.abs(dOff) <= state.pwin && dOff !== 0;
       if (n === null) {
+        barHeights[row*15+i]=0;
         label(ctx, ultraCompact ? "缺" : "无记录", x(i), baseline - 3, "#9a9891", ultraCompact ? 8.5 : 9.5, "center");
         return;
       }
@@ -479,8 +537,11 @@ function drawTimeline() {
         ctx.fillStyle = FAINT[side];
         ctx.fillRect(Math.round(bx), y(context[side][i]), Math.round(barWidth), baseline - y(context[side][i]));
       }
-      if (n > 0) {
-        const bh = Math.max(2, baseline - y(n));
+      const keyIndex=row*15+i;
+      const target=n>0?Math.max(2,baseline-y(n)):0;
+      const previous=barFrom[keyIndex]??target;
+      const bh=barHeights[keyIndex]=target+(previous-target)*(1-t)**3;
+      if (bh > 0) {
         const activeBar = isPhase ? (inPwin && !isSymSkipped) : ((!useSvTimeline && hasFacets()) || (i >= lo && i <= hi));
         ctx.fillStyle = activeBar ? color : FAINT[side];
         ctx.fillRect(Math.round(bx), baseline - bh, Math.round(barWidth), bh);
@@ -506,6 +567,18 @@ function drawTimeline() {
       }
     });
 
+    if(linkedTotals && state.metric==="comments" && !useSvTimeline){
+      const points=linkedTotals.map((counts,i)=>[x(i),y(Math.min(max,counts[row]))]);
+      ctx.save();
+      ctx.beginPath();
+      points.forEach(([px,py],i)=>i?ctx.lineTo(px,py):ctx.moveTo(px,py));
+      ctx.strokeStyle="#232323";ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.stroke();
+      points.forEach(([px,py],i)=>{
+        if(!linkedTotals[i][row])return;
+        ctx.beginPath();ctx.arc(px,py,3.4,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();ctx.setLineDash([]);ctx.stroke();
+      });
+      ctx.restore();
+    }
     // Overlay main-sample baseline contour when viewing expanded/full aggregate scale
     if (useSvTimeline && base[side]) {
       ctx.save();
@@ -753,6 +826,7 @@ function renderConcentration() {
       const tipTitle = g.translation ? g.translation + "\n" + g.title : g.title;
       seg.addEventListener("pointermove", e => tooltip(e, fmt(g.count) + " 条评论（占 " + pct(g.count, totalForStrip) + "）\n" + tipTitle));
       seg.addEventListener("pointerleave", hideTip);
+      seg.dataset.postId=g.id;
       seg.onclick = () => { hideTip(); commit({ inspect: state.inspect === g.id ? "" : g.id }); };
       segs.push(seg);
     });
@@ -808,6 +882,7 @@ function renderConcentration() {
       element("span", "ledger-count", fmt(g.count))
     );
     row.title = fmt(g.count) + " 条评论 · " + topicName(g.topic) + "\n" + g.title;
+    row.dataset.postId=g.id;
     row.onclick = () => commit({ inspect: state.inspect === g.id ? "" : g.id });
     ledgerRows.push(row);
   });
@@ -1059,7 +1134,7 @@ function renderLeadCopy() {
 }
 
 /* ─── DESK 02: DUAL-WORD SLOPE + LOTO DOT GRID ─── */
-function renderLoto() {
+function renderLoto(previewOnly=false) {
   const loto = data.text_analysis?.loto;
   const slopeHost = byId("loto-slope");
   const wmStrip = byId("loto-weight-summary");
@@ -1235,13 +1310,16 @@ function renderLoto() {
     ? `实心红点表示单独排除该帖会反转 ${loto.word_a} 与 ${loto.word_b} 的排名（${loto.flip_count}/${loto.total_threads}）。`
     : `当前 ${loto.total_threads} 篇样本帖中，单独排除任一篇均未反转两词排名。`;
 
-  gridHost.replaceChildren(...sortedThreads.map(t => {
+  if(previewOnly) {
+    for(const el of gridHost.children)el.classList.toggle("previewed",el.dataset.postId===lotoHoverId);
+  } else gridHost.replaceChildren(...sortedThreads.map(t => {
     const d = element("button", "loto-dot" + (t.flipped ? " flipped" : "") + (t.excluded ? " excluded" : "") + (hovered?.id === t.id ? " previewed" : ""));
     d.type = "button";
     const tLabel = t.translation || t.title.slice(0, 48);
+    d.dataset.postId=t.id;
     d.setAttribute("aria-label", `${tLabel}（${t.n} 条评论）`);
-    d.addEventListener("pointerenter", () => { lotoHoverId = t.id; renderLoto(); });
-    d.addEventListener("pointerleave", () => { lotoHoverId = null; renderLoto(); });
+    d.addEventListener("pointerenter", () => { lotoHoverId = t.id; renderLoto(true); });
+    d.addEventListener("pointerleave", () => { lotoHoverId = null; renderLoto(true); });
     d.addEventListener("pointermove", ev => tooltip(ev,
       `${tLabel}\n评论 ${t.n} 条 · ${loto.word_a} 命中 ${t.hits_a} 条（${t.authors_a} 位作者） · ${loto.word_b} 命中 ${t.hits_b} 条\n排除后：${loto.word_a} ${rate(t.rate_a_after)} / ${loto.word_b} ${rate(t.rate_b_after)}${t.flipped ? "（排名反转）" : ""}\n点击${t.excluded ? "恢复" : "排除"}该帖`
     ));
@@ -1359,6 +1437,7 @@ function renderTopics() {
     const name = element("button", "topic-name", t.name);
     name.type = "button";
     name.setAttribute("aria-pressed", String(t.id === state.topic));
+    row.dataset.issue=t.id;
     name.onclick = () => commit({ topic: state.topic === t.id ? -1 : t.id, inspect: "" });
     row.onclick = e => { if (e.target !== name) name.click(); };
     row.append(name, topicBar(t.Liberal, t.Liberal_before, "Liberal", max), topicBar(t.Conservative, t.Conservative_before, "Conservative", max));
@@ -1385,6 +1464,7 @@ function renderTopics() {
       const b = element("button", "topic-pill" + (state.topic === t.id ? " active" : ""));
       b.type = "button";
       b.append(element("span", "", t.name), element("small", "", fmt(total)));
+      b.dataset.issue=t.id;
       b.onclick = () => commit({ topic: state.topic === t.id ? -1 : t.id, inspect: "" });
       pills.push(b);
     });
@@ -1405,6 +1485,7 @@ function renderExamples() {
   SIDES.forEach(c => {
     const item = data.examples[c][0], key = c.toLowerCase();
     const quote = byId(key + "-excerpt"), tone = byId(key + "-tone");
+    if(item)quote.dataset.issue=item.topic;else delete quote.dataset.issue;
     text(key + "-topic", item ? item.date + " · " + topicName(item.topic) : "暂无样本");
     if (!item) {
       quote.textContent = "当前筛选条件下暂无评论。";
@@ -1469,7 +1550,7 @@ function renderPhase() {
     const st = element("strong", "", topicName(entry.topic));
     if (w.pre_tot < 50 || w.post_tot < 50) st.append(element("span", "small-sample-badge", "样本较少"));
     btn.append(st, element("small", "", `${evShort} / 各 ${w.days} 天`));
-    btn.onclick = () => commit({ event: entry.event, topic: entry.topic, lo: -7, hi: 7, panel: "overview", inspect: "" });
+    btn.onclick = () => commit({ event: entry.event, topic: entry.topic, panel: "overview" });
     nameTd.append(btn);
 
     const dbTd = element("td", "aligned-dumbbell-cell");
@@ -1572,7 +1653,8 @@ function renderPhase() {
       const tr = element("tr", t === state.topic ? "selected" : "");
       const btn = element("button", "phase-topic-btn", topicName(t));
       btn.type = "button";
-      btn.onclick = () => commit({ panel: "overview", topic: t, lo: -7, hi: 7, inspect: "" });
+      tr.dataset.issue=t;
+      btn.onclick = () => commit({ panel: "overview", topic: t });
       const tdName = element("td"); tdName.append(btn);
       const delta = a.shares && b.shares ? 100 * (b.topics[t] / b.shares - a.topics[t] / a.shares) : null;
       const tdDelta = element("td");
@@ -1732,6 +1814,7 @@ function renderEmotion() {
       b.style.display = n ? "" : "none";
       b.title = sideFull(side) + " · " + EMOTION_CN[EMOTION_KEYS[i]] + " " + n + "/" + e.n + "（" + pct(n, e.n) + "）\n" + modelTooltip();
       b.setAttribute("aria-label", b.title);
+      b.dataset.mood=side+":"+EMOTION_KEYS[i];
       b.classList.toggle("selected", state.sentiment === EMOTION_KEYS[i]);
       b.onclick = () => facetCommit({ sentiment: state.sentiment === EMOTION_KEYS[i] ? "" : EMOTION_KEYS[i] });
       bar.append(b);
@@ -1825,6 +1908,7 @@ function renderEmotionTrend() {
     const fmtRow = (s, b) => SIDE_CN[s] + " 负面 " + (b.n ? `${b.neg}/${b.n}（${pct(b.neg, b.n)}）${b.n < 5 ? " · 样本较少" : ""}` : "无样本");
     hit.addEventListener("pointermove", ev => tooltip(ev, `${dayLabel(iso)}${i === 7 ? "（事件日）" : ""}\n${fmtRow("Liberal", lb)}\n${fmtRow("Conservative", cb)}\n点击下钻该日`));
     hit.addEventListener("pointerleave", hideTip);
+    hit.dataset.offset=i-7;
     hit.onclick = () => { hideTip(); commit({ lo: i - 7, hi: i - 7, inspect: "" }); };
     svg.append(hit);
   }
@@ -1879,6 +1963,7 @@ function renderWordPlot() {
       }
     });
     b.append(element("span", "word-name", r.word), graph, element("b", "liberal", rate(r.rates[0])), element("b", "conservative", rate(r.rates[1])));
+    b.dataset.keyword=r.word;
     b.onclick = () => facetCommit({ token: state.token === r.word ? "" : r.word, mode: state.mode });
 
     const cmpBtn = element("button", "word-cmp-btn" + (r.word === activeWordB ? " active" : ""), r.word === activeWordB ? "已选" : "对比");
@@ -1947,6 +2032,7 @@ function renderWordContext() {
   byId("concordance-rows").replaceChildren(...SIDES.map(side => {
     const item = info.examples[side][0];
     const art = element("article", "concordance " + side.toLowerCase());
+    if(item)art.dataset.issue=item.topic;
     const metaRow = element("div", "quote-source");
     metaRow.append(element("i", "legend-dot " + side.toLowerCase()), element("b", "", sideFull(side)), element("span", "", item ? item.date + " · " + topicName(item.topic) : "暂无命中"));
     if (item?.sentiment && EMOTION_CN[item.sentiment]) {
@@ -1995,7 +2081,7 @@ function renderCrossHero() {
     const row = element("div", "cross-event-row");
     const lbl = element("button", "cross-event-label" + (state.event === evKey ? " active" : ""), evName);
     lbl.type = "button";
-    lbl.onclick = () => commit({ event: evKey, lo: -7, hi: 7, topic: -1, inspect: "" });
+    lbl.onclick = () => commit({ event: evKey });
 
     const right = element("div");
     const dots = element("div", "cross-dots-wrap");
@@ -2165,7 +2251,8 @@ function renderNetworkGraph() {
     });
     path.addEventListener("pointermove", ev => tooltip(ev, `${e.leftId} ${isCrossMode ? "⇄" : "→"} ${e.rightId}\n共 ${e.n} 条直接回复 · ${topicName(e.pair.topic)}\n点击在右侧阅读对应对话`));
     path.addEventListener("pointerleave", hideTip);
-    path.onclick = () => { hideTip(); activePairIdx = e.pairIdx; renderPair(); renderNetworkGraph(); };
+    path.dataset.relation=[e.leftId,e.rightId].join(",");
+    path.onclick = () => { hideTip(); activePairIdx = e.pairIdx; renderPair(); renderNetworkGraph(); linked.refresh();saveURL(); };
     svg.append(path);
     if (isAct || e.n >= 2) {
       const my = (p1.y + p2.y) / 2;
@@ -2251,6 +2338,7 @@ function renderNetwork() {
       btn.type = "button";
       btn.title = svCross ? `${SCALE_LABEL[state.scale]} · ${directionName(dir)} · ${fmt(val)} 条` : (directionName(dir) + " · " + val + " 条");
       btn.setAttribute("aria-label", btn.title);
+      btn.dataset.dir=dir;
       btn.onclick = () => { if (!svCross) facetCommit({ direction: state.direction === dir ? "" : dir, author: "", target: "", user: "" }); };
       grid.append(btn);
     });
@@ -2389,6 +2477,7 @@ function renderStanceDist() {
       opacity: u.in_cross || isSel ? 0.96 : (u.group === "insufficient" ? 0.55 : 0.72),
       class: "stance-dot" + (u.in_cross ? " cross-ring" : "") + (isSel ? " selected-user" : "")
     });
+    dot.dataset.uid=u.id;
     const shareTxt = (u.c_share * 100).toFixed(1) + "%";
     dot.addEventListener("pointermove", ev => tooltip(ev,
       `${u.id}（${grpCn[u.group]}）${u.in_cross ? " · 含跨派回复" : ""}\n事件前 60 天：自由 ${u.l} / 保守 ${u.c}（共 ${u.total} 条，保守占比 ${shareTxt}）\n当前范围内涉及直接回复 ${u.replies} 条${(u.group === "Liberal" || u.group === "Conservative") ? "\n点击筛选该用户" : ""}`
@@ -2570,6 +2659,7 @@ function renderTopicMap() {
       `${tLabel}${p.title.slice(0, 88)}\n${SIDE_CN[p.side]} · ${topicName(p.topic)} · ${p.domain || "无域名"}\n窗口命中 ${p.period_comments} 条 / 全窗 ${p.comments} 条 · 置信度 ${(p.confidence * 100).toFixed(1)}%\n主分布：${top2Txt}\n查看这篇帖子的评论`
     ));
     dot.addEventListener("pointerleave", hideTip);
+    dot.dataset.postId=p.id;
     dot.onclick = ev => { ev.stopPropagation(); hideTip(); commit({ inspect: state.inspect === p.id ? "" : p.id, side: p.side }); };
     svg.append(dot);
   });
@@ -2597,6 +2687,7 @@ function renderTopicMap() {
     );
     g.addEventListener("pointermove", ev => tooltip(ev, `T${c.id} ${c.name}\n该事件抽样帖 ${c.n} 篇（当前命中 ${c.active_n} 篇）\n点击按该话题筛选`));
     g.addEventListener("pointerleave", hideTip);
+    g.dataset.issue=c.id;
     g.onclick = ev => { ev.stopPropagation(); hideTip(); commit({ topic: state.topic === c.id ? -1 : c.id, inspect: "" }); };
     g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); g.onclick(ev); } });
     svg.append(g);
@@ -2624,22 +2715,28 @@ function renderTopicMap() {
     brushRect.setAttribute("y", String(Math.min(mapDrag.y0, mapDrag.y1)));
     brushRect.setAttribute("width", String(Math.abs(mapDrag.x1 - mapDrag.x0)));
     brushRect.setAttribute("height", String(Math.abs(mapDrag.y1 - mapDrag.y0)));
+    const ids=pts.filter(p=>p.active&&!p.excluded&&(xOf(p.x)-mapDrag.x0)*(xOf(p.x)-mapDrag.x1)<=0&&(yOf(p.y)-mapDrag.y0)*(yOf(p.y)-mapDrag.y1)<=0).map(p=>p.id);
+    linked.brush(ids);
   });
-  bg.addEventListener("pointerup", () => {
+  bg.addEventListener("pointercancel",()=>{mapDrag=null;brushRect.setAttribute("hidden","true");linked.restore()});
+  bg.addEventListener("pointerup", ev => {
     if (!mapDrag) return;
     const bx0 = Math.min(mapDrag.x0, mapDrag.x1), bx1 = Math.max(mapDrag.x0, mapDrag.x1);
     const by0 = Math.min(mapDrag.y0, mapDrag.y1), by1 = Math.max(mapDrag.y0, mapDrag.y1);
     mapDrag = null;
     brushRect.setAttribute("hidden", "true");
-    if (bx1 - bx0 < 8 && by1 - by0 < 8) { if (mapBrushIds) { mapBrushIds = null; renderTopicMap(); } return; }
+    if (bx1 - bx0 < 8 && by1 - by0 < 8) { if (mapBrushIds) { mapBrushIds = null; renderTopicMap();linked.refresh(); } return; }
     const hits = pts.filter(p => {
       const px = xOf(p.x), py = yOf(p.y);
       return p.active && !p.excluded && px >= bx0 && px <= bx1 && py >= by0 && py <= by1;
     });
-    mapBrushIds = hits.map(p => p.id);
-    renderTopicMap();
+    const ids=hits.map(p=>p.id);
+    mapBrushIds=ev.shiftKey?[...new Set([...(mapBrushIds||[]),...ids])]:ids;
+    if(!mapBrushIds.length)mapBrushIds=null;
+    renderTopicMap();linked.refresh();
   });
   host.replaceChildren(svg);
+  saveURL();
 
   clearBtn.hidden = !mapBrushIds && !state.threads;
   if (mapBrushIds) {
@@ -2651,17 +2748,15 @@ function renderTopicMap() {
     selectedPts.forEach(p => { topicCnt[p.topic] = (topicCnt[p.topic] || 0) + 1; });
     const topT = Object.entries(topicCnt).sort((a, b) => b[1] - a[1])[0];
     const hottest = selectedPts.slice().sort((a, b) => b.period_comments - a.period_comments)[0];
-    const capNote = selectedPts.length > 100 ? "（上限截取前 100 篇）" : "";
     const infoSpan = element("span", "", selectedPts.length
-      ? `已框选 ${selectedPts.length} 篇帖（自由 ${libN} / 保守 ${conN} · 合计 ${fmt(comSum)} 条评论${topT ? ` · 主议题：${topicName(Number(topT[0]))}` : ""}）${capNote}`
+      ? `已框选 ${selectedPts.length} 篇帖（自由 ${libN} / 保守 ${conN} · 合计 ${fmt(comSum)} 条评论${topT ? ` · 主议题：${topicName(Number(topT[0]))}` : ""}）`
       : "框选区域内没有当前筛选命中的帖子。");
     const acts = element("span", "brush-summary-actions");
     if (selectedPts.length) {
-      const exactBtn = element("button", "brush-btn-primary", `仅筛选框内 ${Math.min(100, selectedPts.length)} 篇帖`);
+      const exactBtn = element("button", "brush-btn-primary", `仅筛选框内 ${selectedPts.length} 篇帖`);
       exactBtn.type = "button";
       exactBtn.onclick = () => {
-        const ids = selectedPts.slice(0, 100).map(p => p.id).join(",");
-        mapBrushIds = null;
+        const ids = selectedPts.map(p => p.id).join(",");
         commit({ threads: ids, inspect: "" });
       };
       acts.append(exactBtn);
@@ -2680,7 +2775,7 @@ function renderTopicMap() {
     }
     const clr = element("button", "editorial-link", "清除");
     clr.type = "button";
-    clr.onclick = () => { mapBrushIds = null; renderTopicMap(); };
+    clr.onclick = () => { mapBrushIds = null; renderTopicMap();linked.refresh(); };
     acts.append(clr);
     brushBox.replaceChildren(infoSpan, acts);
     brushBox.hidden = false;
@@ -2707,6 +2802,7 @@ function renderTopicWeights() {
   byId("weight-topic-tabs").replaceChildren(...Object.keys(tsMeta.topic_terms).map(Number).sort((a, b) => a - b).map(tid => {
     const b = element("button", "wt-tab" + (tid === activeTid ? " active" : ""), `T${tid} ${TOPIC_SHORT[tid] || topicName(tid)}`);
     b.type = "button";
+    b.dataset.issue=tid;
     b.onclick = () => commit({ topic: tid, inspect: "" });
     return b;
   }));
@@ -2721,7 +2817,8 @@ function renderTopicWeights() {
     fill.style.background = topicColorMode === "topic" ? (TOPIC_COLORS[activeTid] || "#3d3c39") : "#3d3c39";
     track.append(fill);
     b.append(element("span", "weight-word", item.word), track, element("span", "weight-val", item.weight.toFixed(2)));
-    b.onclick = () => facetCommit({ panel: "words", topic: activeTid, token: item.word, mode: item.word.includes(" ") ? "phrases" : "words", lo: -7, hi: 7 });
+    b.dataset.keyword=item.word;
+    b.onclick = () => facetCommit({ panel: "words", topic: activeTid, token: item.word, mode: item.word.includes(" ") ? "phrases" : "words" });
     return b;
   }));
   const simRow = (tsMeta.topic_similarity || [])[activeTid - 1] || [];
@@ -2776,6 +2873,7 @@ function renderDomainPanel() {
         fill.style.width = (item.shares / total / maxRate) * 100 + "%";
         bar.append(fill);
         b.append(nw, bar, element("span", "domain-val", `${item.shares} · ${pct(item.shares, total)}`));
+        b.dataset.sourceName=item.domain;b.dataset.shares=item.shares;
         b.onclick = () => commit({ domain: state.domain === item.domain ? "" : item.domain, inspect: "" });
         sec.append(b);
       });
@@ -2801,7 +2899,8 @@ function renderPair() {
     tabsBox.replaceChildren(...pairs.slice(0, 4).map((p, idx) => {
       const t = element("button", "pair-tab" + (idx === activePairIdx ? " active" : ""), "对话 " + (idx + 1) + " · " + p.n + " 条");
       t.type = "button";
-      t.onclick = () => { activePairIdx = idx; renderPair(); renderNetworkGraph(); };
+      t.dataset.relation=[p.a,p.b].join(",");
+      t.onclick = () => { activePairIdx = idx; renderPair(); renderNetworkGraph(); linked.refresh();saveURL(); };
       return t;
     }));
   } else {
@@ -2830,6 +2929,7 @@ function renderPair() {
   };
   const cards = pair.replies.slice(0, 2).map(turn => {
     const card = element("article", "transcript-card");
+    card.dataset.relation=[turn.source,turn.target].join(",");
     const parentMeta = element("div", "turn-meta");
     parentMeta.append(turn.date + " · 原评论 · ", element("b", turn.target_group.toLowerCase(), turn.target + "（" + SIDE_CN[turn.target_group] + "）"));
     const parentBody = element("p", "turn-body");
@@ -2843,6 +2943,9 @@ function renderPair() {
     childBody.title = turn.child;
     replyBox.append(childMeta, childBody);
     card.append(parentMeta, parentBody, replyBox);
+    const locate=element("button","editorial-link","筛选这条回复方向与双方用户");
+    locate.onclick=()=>facetCommit({author:turn.source,target:turn.target,user:"",direction:turn.source_group+">"+turn.target_group});
+    card.append(locate);
     return card;
   });
   box.replaceChildren(metaNote, head, ...cards);
@@ -2852,6 +2955,8 @@ function renderPair() {
 function renderFilters() {
   const box = byId("active-filters");
   const labels = {
+    scope:"限定评论社区："+SIDE_CN[state.scope],
+    flow:ReviewLink.flowLabel(state.flow),
     token: "词：" + state.token,
     sentiment: "情绪：" + EMOTION_CN[state.sentiment],
     direction: directionName(state.direction),
@@ -2878,7 +2983,7 @@ function renderFilters() {
   FACET_KEYS.filter(k => state[k]).forEach(k => {
     const b = element("button", "filter-chip", labels[k] + " ×");
     b.type = "button";
-    b.onclick = () => commit({ [k]: "", ...(k === "author" ? { target: "" } : {}), inspect: "" });
+    b.onclick = () => commit({ [k]: k==="flow"?0:"", ...(k === "author" ? { target: "" } : {}), inspect: "" });
     chips.push(b);
   });
   if (state.inspect) {
@@ -2915,6 +3020,7 @@ function renderFindings() {
 /* ─── MASTER RENDER ─── */
 function render() {
   if (!data) return;
+  if(state.panel!=="words")lotoHoverId=null;
   const single = state.lo === state.hi, dateRange = rangeLabel();
   const exList = data.excluded_list || (data.excluded ? [data.excluded] : []);
   const rmHereList = data.removed_here_list || (data.removed_here ? [data.removed_here] : []);
@@ -2983,7 +3089,7 @@ function render() {
   text("context-heading", data.inspected ? "所选帖子原句" : "评论原句");
 
   byId("undo").disabled = !undoStack.length;
-  byId("reset").disabled = JSON.stringify(state) === JSON.stringify(DEFAULT);
+  byId("reset").disabled = !mapBrushIds?.length && Object.keys(DEFAULT).every(k=>state[k]===DEFAULT[k]);
   const panelNames = { overview: "讨论概览", words: "同题用词", phase: "事件前后", replies: "跨社区回复", model: "新闻来源" };
   text("status", exList.length ? "已排除 " + exList.length + " 篇热帖 · " + panelNames[state.panel] : panelNames[state.panel]);
 
@@ -3005,6 +3111,7 @@ function render() {
   if (state.panel === "replies") renderNetwork();
   if (state.panel === "model") renderModelPanel();
   drawTimeline();
+  linked.refresh();saveURL();
 }
 
 /* ─── SLIDE-OVER EDITORIAL DOSSIER DRAWER ─── */
@@ -3675,7 +3782,11 @@ timeline.addEventListener("pointermove", e => {
   if (!data) return;
   const hit = timelineHit(e);
   hoverTimeline = hit;
-  if (drag) { drag.end = hit.day; drawTimeline(); return; }
+  if (drag) {
+    drag.end=hit.day;drawTimeline();
+    linked.range(Math.min(drag.start,hit.day),Math.max(drag.start,hit.day),drag.side);return;
+  }
+  linked.range(hit.day,hit.day,hit.side);
   drawTimeline();
   const sv = activeScaleView();
   const useSv = sv && (state.metric === "comments" || state.metric === "authors");
@@ -3698,12 +3809,12 @@ timeline.addEventListener("pointerup", () => {
   drag = null;
   hideTip();
   const next = { lo: Math.min(ended.start, ended.end), hi: Math.max(ended.start, ended.end), side: ended.side, inspect: "" };
-  if (state.panel === "phase") next.panel = "overview";
+
   commit(next);
   drawTimeline();
 });
 timeline.addEventListener("pointercancel", () => { drag = null; drawTimeline(); });
-timeline.addEventListener("pointerleave", () => { hoverTimeline = null; hideTip(); drawTimeline(); });
+timeline.addEventListener("pointerleave", () => { hoverTimeline = null; hideTip(); drawTimeline();linked.restore(); });
 timeline.addEventListener("keydown", e => {
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
   e.preventDefault();
@@ -3722,15 +3833,19 @@ timeline.addEventListener("keydown", e => {
 /* ─── GLOBAL CONTROL BINDINGS ─── */
 document.querySelectorAll(".events [data-event]").forEach(b => b.onclick = () => {
   if (b.dataset.event !== state.event) {
-    commit({ event: b.dataset.event, lo: 0, hi: 0, topic: -1, exclude: "", inspect: "", sym: false, compare: "", ...CLEAR_FACETS });
+    commit({ event: b.dataset.event });
   }
 });
 document.querySelectorAll(".metrics [data-metric]").forEach(b => b.onclick = () => {
   const m = b.dataset.metric;
-  commit({ metric: m, ...(m !== "comments" && m !== "weighted" ? CLEAR_FACETS : {}) });
+  if(["shares","authors"].includes(m)&&["token","sentiment","direction","author","target","user","location"].some(k=>state[k])){
+    text("status","当前评论筛选适用于评论数或加权估算，清除对应条件后可切换指标");
+    return;
+  }
+  commit({metric:m});
 });
 document.querySelectorAll(".analysis-tabs [data-panel]").forEach(b => b.onclick = () => commit({ panel: b.dataset.panel }));
-document.querySelectorAll(".side-btn").forEach(b => b.onclick = () => commit({ side: b.dataset.side, inspect: "" }));
+document.querySelectorAll(".side-btn").forEach(b => b.onclick = () => commit({ side: b.dataset.side, scope:state.scope?b.dataset.side:"", inspect: "" }));
 
 byId("scale-toggle").onclick = () => commit({ same: !state.same });
 byId("all-dates").onclick = () => commit({ lo: -7, hi: 7, inspect: "" });
@@ -3749,22 +3864,23 @@ document.querySelectorAll(".finding-btn").forEach(b => b.onclick = () => {
 document.querySelectorAll(".mode-btn").forEach(b => b.onclick = () => commit({ mode: b.dataset.termMode }));
 document.querySelectorAll(".wmode-btn").forEach(b => b.onclick = () => commit({ wmode: b.dataset.wmode }));
 document.querySelectorAll(".loto-sort-btn").forEach(b => b.onclick = () => {
-  lotoSort = b.dataset.lotoSort;
-  if (data && state.panel === "words") renderLoto();
+  lotoSort = b.dataset.lotoSort;saveURL();
+  if (data && state.panel === "words") {renderLoto();linked.refresh();}
 });
 document.querySelectorAll(".pwin-btn").forEach(b => b.onclick = () => commit({ pwin: Number(b.dataset.pwin) }));
 document.querySelectorAll(".sm-btn").forEach(b => b.onclick = () => commit({ sm: b.dataset.sm }));
 byId("undo").onclick = () => {
   if (!undoStack.length) return;
   keyAnchor = keyCursor = null;
-  const prev = undoStack.pop();
+  const {_selection,_pair,...prev} = undoStack.pop();
+  mapBrushIds=_selection||null;activePairIdx=_pair||0;
   const serverKeys = Object.keys(state).filter(k => !CLIENT_ONLY_KEYS.includes(k));
   const needsFetch = serverKeys.some(k => prev[k] !== state[k]);
   state = prev;
-  if (needsFetch) refresh();
+  if (needsFetch || loading) {saveURL();refresh();}
   else { saveURL(); render(); }
 };
-byId("reset").onclick = () => { activePairIdx = 0; lotoHoverId = null; commit(DEFAULT); };
+byId("reset").onclick = () => { deskPin="";topicColorMode="side";lotoSort="count";stabMetric="top_share";activePairIdx = 0; lotoHoverId = null; commit(DEFAULT); };
 byId("copy-link").onclick = async () => {
   try { await navigator.clipboard.writeText(location.href); text("status", "当前页面链接已复制"); }
   catch { window.prompt("复制当前分析链接", location.href); }
@@ -3796,23 +3912,34 @@ byId("pair-more").onclick = () => data && showPair(data.network.pairs[activePair
 byId("domains-more").onclick = () => data && showDomains();
 document.querySelectorAll(".scale-sw-btn").forEach(b => b.onclick = () => commit({ scale: b.dataset.scale }));
 document.querySelectorAll(".stab-metric-btn").forEach(b => b.onclick = () => {
-  stabMetric = b.dataset.stab;
+  stabMetric = b.dataset.stab;saveURL();
   if (meta?.sampling_sensitivity && state.panel === "overview") renderSamplingStabilityChart();
 });
 byId("topic-brush-clear").onclick = () => {
-  mapBrushIds = null;
-  if (state.threads) commit({ threads: "", inspect: "" });
-  else data && renderTopicMap();
+  if(mapBrushIds){mapBrushIds=null;renderTopicMap();linked.refresh()}
+  else if(state.threads)commit({threads:"",inspect:""});
 };
 document.querySelectorAll(".color-mode-btn").forEach(b => b.onclick = () => {
   topicColorMode = b.dataset.colorMode;
-  if (data && state.panel === "model") renderModelPanel();
+  if (data && state.panel === "model") {renderModelPanel();linked.refresh()}
 });
 byId("data-help").onclick = () => showMethodology();
 byId("close-drawer").onclick = closeDrawer;
 byId("drawer-backdrop").onclick = closeDrawer;
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !byId("drawer").hidden) closeDrawer(); });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!byId("drawer").hidden) closeDrawer();
+  else if (mapBrushIds || state.inspect) byId("link-clear").click();
+});
 window.addEventListener("resize", drawTimeline);
+window.addEventListener("popstate",()=>{
+  if(!meta)return;
+  const next=readState();
+  const changed=Object.keys(DEFAULT).some(k=>!CLIENT_ONLY_KEYS.includes(k)&&state[k]!==next[k]);
+  state=next;
+  if(changed||loading||!data)refresh();
+  else render();
+});
 
 document.fonts.ready.then(async () => {
   try {
@@ -3826,3 +3953,5 @@ document.fonts.ready.then(async () => {
     console.error(error);
   }
 });
+
+}
