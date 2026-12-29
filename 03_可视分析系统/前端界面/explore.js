@@ -18,9 +18,11 @@ function start(root, data) {
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;");
-  const colors = ["#2f5275", "#9e3834"],
+  const theme = getComputedStyle(document.documentElement);
+  const themeColor = name => theme.getPropertyValue(`--${name}`).trim();
+  const colors = [themeColor("liberal"), themeColor("conservative")],
     moods = ["positive", "neutral", "negative"],
-    tone = ["#27877a", "#858b92", "#c88432"],
+    tone = [themeColor("pos"), themeColor("neu"), themeColor("neg")],
     names = ["正", "中", "负"];
   const topics = data.meta.topics,
     events = data.meta.events,
@@ -81,19 +83,21 @@ function start(root, data) {
   const select = (id, a) => `<select id="${id}">${options(a)}</select>`;
   const tabs = ["讨论概览", "同题用词", "事件前后", "跨社区回复", "新闻来源"];
   root.innerHTML = `<header><strong>The Reddit Review</strong><nav><b>综合探索</b>${tabs.map((x, i) => `<a data-page="${["overview", "words", "phase", "replies", "model"][i]}">${x}</a>`).join("")}</nav></header>
+<div class="tools cases"><b>研究案例</b><button id="experiment">热帖影响 ↗</button><button id="weights">统计口径变化 ↗</button><a href="?explore=capitol&flow=3&lo=-7&hi=7#flow">情感模型分歧 ↗</a><a href="?panel=replies&event=election&direction=cross&lo=-7&hi=7">跨派回复 ↗</a>
+<button id="capture">保存状态</button><button id="archive">并排比较</button><details id="options"><summary>视图与统计设置</summary><div></div></details></div>
  <div class="tools">${select("event", ["2020 美国大选", "2021 国会大厦事件"])}${select("side", ["双社区", "自由派", "保守派"])}
  <span id="stats"></span><button id="back">撤销</button><button id="forward">恢复</button><button id="deskReset">重置</button></div>
  <section><div class="tools"><button id="play">▶ 播放</button><button id="prev">‹</button><button id="next">›</button>${select("mode", ["单日", "累计", "近三天"])}${select("speed", ["1×", "0.5×", "2×"])}
  ${["前7天", "前3天", "事件日", "后3天", "后7天", "完整窗口"].map((v, i) => `<button data-range="${i}">${v}</button>`).join("")}
- <b id="period"></b><span class="legend">● 自由派　<i>● 保守派</i></span></div>
- <svg id="time"></svg><svg id="strip" aria-label="拖动边界调整日期，拖动中间移动窗口"></svg></section>
- <div class="tools selectionRow"><b id="selection"></b><button id="only">仅查看选中项</button><button id="remove">排除选中项</button><button id="clear">清除 Esc</button><span id="filters"></span><span id="sample"></span></div>
+ ${select("scaleTime", ["原始数量", "社区内归一化", "上下分面"])}<b id="period"></b><span class="legend">● 自由派　<i>● 保守派</i></span></div>
+ <small id="timeKey"></small><svg id="time"></svg><svg id="strip" aria-label="拖动边界调整日期，拖动中间移动窗口"></svg></section>
+ <div class="tools selectionRow"><b id="selection"></b><button id="jumpBench">选区对照 ↓</button><button id="only">仅查看选中项</button><button id="remove">排除选中项</button><button id="clear">清除 Esc</button><span id="filters"></span><span id="sample"></span></div>
  <div class="grid"><section><h3>话题分布 <small>评论数 · Shift 多选</small></h3><div id="bars"></div></section>
  <section><div class="tools"><b>t-SNE</b>${select("tool", ["矩形", "套索", "平移"])}${select("color", ["社区色", "话题色", "情绪色"])}${select("size", ["评论量", "参与人数", "等大"])}${select("shape", ["圆形", "社区形状"])}<button id="home">1×</button></div>
  <svg id="map"></svg><small id="hint">滚轮缩放 · 灰点为窗口外或无评论帖 · 只解读局部邻域</small></section>
  <section><div class="tools"><b>用词</b>${select("unit", ["单词", "双词"])}${select("weight", ["评论等权", "作者等权", "帖子等权"])}${select("sort", ["频率差", "高频"])}</div><small id="den"></small><div id="words"></div></section></div>
- <div class="lower"><section><h3>VADER → RoBERTa <small>点击筛选 · 分歧仅表示分类不同</small></h3><div id="flow"></div><div id="emotion"></div></section>
- <section><div class="tools"><b>热门帖子与原文</b><button id="experiment">热帖排除实验 ↗</button><button id="network">词语共现 ↗</button><button id="social">回复关系 ↗</button><button id="compare">双事件 ↗</button></div><div id="list"></div></section></div>
+ <section id="bench" hidden></section><div class="lower"><section><h3>VADER → RoBERTa <small>点击筛选 · Shift 追加帖子 · 分歧仅表示分类不同</small></h3><div id="flow"></div><div id="emotion"></div></section>
+ <section><div class="tools"><b>热门帖子与原文</b><button id="network">词语共现 ↗</button><button id="social">回复关系 ↗</button><button id="compare">双事件 ↗</button></div><div id="list"></div></section></div>
  <dialog id="detail"><button id="close">关闭 ×</button><article id="inside"></article></dialog>`;
   const initial = () => ({
     carry: {},
@@ -156,10 +160,12 @@ function start(root, data) {
     }
     for (const k of ["keep", "exclude"])
       if (/^[a-f0-9]+$/.test(query.get(k) || ""))
-        state[k] = unpack(query.get(k));
+        state[k] = unpack(query.get(k)).filter(id => posts.get(id)?.event === state.event);
   }
   state.carry = ReviewLink.carry(query);
-  state.focusSide = query.get("focusSide") || "";
+  state.focusSide = ["Liberal", "Conservative"].includes(query.get("focusSide"))
+    ? query.get("focusSide") : "";
+  if (state.carry.inspect && posts.get(state.carry.inspect)?.event !== state.event) delete state.carry.inspect;
   if (query.has("threads"))
     state.keep = query
       .get("threads")
@@ -176,13 +182,45 @@ function start(root, data) {
       .filter((id) => posts.get(id)?.event === state.event),
   );
   if (query.has("pickedBits"))
-    selected = new Set(unpack(query.get("pickedBits")));
+    selected = new Set(unpack(query.get("pickedBits")).filter(id => posts.get(id)?.event === state.event));
   $("weight").selectedIndex = Math.max(
     0,
     ["comment", "author", "thread"].indexOf(state.carry.wmode),
   );
   $("unit").selectedIndex = Number(state.carry.mode === "phrases");
-  pin = query.get("pin") || "";
+  pin = /^[\w' -]{1,80}$/.test(query.get("pin") || "") ? query.get("pin") : "";
+  const prefs = [
+    "mode",
+    "speed",
+    "color",
+    "size",
+    "shape",
+    "sort",
+    "scaleTime",
+    "tool",
+  ];
+  for (const id of prefs) {
+    const n = Number(query.get("ui_" + id));
+    if ($(id).options[n]) $(id).selectedIndex = n;
+  }
+  const settings = $("options");
+  for (const [label, ids] of [
+    ["播放", ["mode", "speed"]],
+    ["散点", ["color", "size", "shape"]],
+    ["用词", ["unit", "weight", "sort"]],
+  ]) {
+    const row = document.createElement("div");
+    row.className = "tools";
+    row.append(label, ...ids.map($));
+    settings.lastChild.append(row);
+  }
+  document.addEventListener("pointerdown", (e) => {
+    if (!settings.contains(e.target)) settings.open = false;
+  });
+  root.addEventListener("change", (e) => {
+    if (prefs.includes(e.target.id)) save();
+  });
+  $("scaleTime").onchange = () => link();
   function save() {
     const q = new URLSearchParams({
       explore: state.event,
@@ -190,6 +228,8 @@ function start(root, data) {
       hi: state.hi,
       side: state.side,
     });
+    for (const id of prefs)
+      if ($(id).selectedIndex) q.set("ui_" + id, $(id).value);
     if (state.flow) q.set("flow", state.flow);
     if (state.keep) q.set("keep", pack(state.keep));
     if (state.exclude.length) q.set("exclude", pack(state.exclude));
@@ -210,6 +250,8 @@ function start(root, data) {
         lo: state.lo,
         hi: state.hi,
       });
+      for (const id of prefs)
+        if ($(id).selectedIndex) dest.set("ui_" + id, $(id).value);
       ReviewLink.put(dest, carry);
       const side = ["", "Liberal", "Conservative"][state.side];
       if (side) dest.set("scope", side);
@@ -237,8 +279,9 @@ function start(root, data) {
     if (!playing) stop();
     undo.push({ ...state, picked: [...selected] });
     redo = [];
+    previewDay = null;
     state = { ...state, ...patch };
-    selected.clear();
+    if ("event" in patch) selected.clear();
     previewRows = null;
     hover = null;
     render();
@@ -287,6 +330,11 @@ function start(root, data) {
     all("select").forEach((x) => (x.selectedIndex = 0));
     commit(initial());
   };
+  $("jumpBench").onclick = () =>
+    $("bench").scrollIntoView({
+      behavior: motion.matches ? "instant" : "smooth",
+      block: "center",
+    });
   $("only").onclick = () => commit({ keep: [...selected] });
   $("remove").onclick = () =>
     commit({ exclude: [...new Set([...state.exclude, ...selected])] });
@@ -452,6 +500,55 @@ function start(root, data) {
     cachedPosts,
     cachedField;
   const countsByWord = new Map();
+  let wholeRows, wholeMetrics;
+  function compareSelection(a) {
+    const metrics = (r) => {
+      const n = unique(r, "id").size;
+      return [
+        n / byPost.size,
+        r.length / current.length,
+        count(r, (x) => !x.g) / r.length,
+        r.length / n,
+        count(r, (x) => x.v === 2) / r.length,
+        rank(r, (x) => x.id)[0]?.[1].length / r.length,
+        count(r, (x) => x.g === 1) / r.length,
+      ];
+    };
+    const left = metrics(a);
+    if (wholeRows !== current) {
+      wholeRows = current;
+      wholeMetrics = metrics(current);
+    }
+    const right = wholeMetrics;
+    if (!$("bench").firstChild)
+      $("bench").innerHTML =
+        '<b>选区与窗口整体</b>　<small>深色为命中，浅色为当前筛选整体。帖数仅计有评论帖，社区、负面和首帖占比均以各组评论数为分母。</small><div class="metrics">' +
+        [
+          "帖子占比",
+          "评论占比",
+          "自由派占比",
+          "篇均评论",
+          "负面 · VADER",
+          "首位热帖占比",
+          "保守派占比",
+        ]
+          .map((n) => `<div>${n}<strong></strong><i></i><i></i></div>`)
+          .join("") +
+        "</div>";
+    all(".metrics>div").forEach((el, i) => {
+      const fmt = (n) =>
+        !Number.isFinite(n) ? "—" : i === 3 ? n.toFixed(1) : pct(n, 1);
+      el.querySelector("strong").textContent =
+        fmt(left[i]) + " / " + fmt(right[i]);
+      el.querySelectorAll("i").forEach(
+        (b, j) =>
+          (b.style.width =
+            (100 * ((j ? right[i] : left[i]) || 0)) /
+              (i === 3 ? Math.max(left[i] || 0, right[i] || 0, 1) : 1) +
+            "%"),
+      );
+    });
+  }
   function representativeWords(subset, ids) {
     const k = field();
     if (cachedPosts !== byPost || cachedField !== k || previewRows) {
@@ -502,9 +599,22 @@ function start(root, data) {
         (hover && previewRows) ||
         (active.size ? current.filter((x) => active.has(x.id)) : []),
       ids = unique(subset, "id");
-    $("only").disabled = $("remove").disabled = !selected.size;
+    const locked = current.filter((x) => selected.has(x.id));
+    root.dataset.interaction = drag
+      ? "brush"
+      : hover
+        ? "preview"
+        : selected.size
+          ? "locked"
+          : "idle";
+    for (const id of ["jumpBench", "only", "remove", "clear"])
+      $(id).hidden = !selected.size && !(id === "clear" && state.carry.inspect);
+    $("bench").hidden = !selected.size;
+    if (selected.size && (!hover || layout)) compareSelection(locked);
     $("selection").textContent =
-      `已选 ${selected.size} 帖` + (hover ? ` · 预览 ${ids.size} 帖` : "");
+      (selected.size
+        ? `已选 ${selected.size} 帖 · 命中 ${unique(locked, "id").size} 帖`
+        : "点击锁定 · Shift 追加") + (hover ? ` · 预览 ${ids.size} 帖` : "");
     const frequent = representativeWords(subset, ids);
     const sample = $("sample");
     sample.replaceChildren();
@@ -539,6 +649,7 @@ function start(root, data) {
       b.classList.toggle("lit", active.has(b.dataset.post)),
     );
     const words = new Set(frequent);
+    const linkedField = field();
     const flows = Array(9).fill(0);
     for (const x of subset) flows[3 * x.v + x.r]++;
     all("[data-flow]").forEach((el) => {
@@ -552,12 +663,16 @@ function start(root, data) {
       }
     });
     all("[data-word]").forEach((b) =>
-      b.classList.toggle("lit", words.has(b.dataset.word)),
+      b.classList.toggle(
+        "lit",
+        words.has(b.dataset.word) ||
+          subset.some((x) => x[linkedField].includes(b.dataset.word)),
+      ),
     );
     $("emotion").innerHTML = [current, ...(ids.size ? [subset] : [])]
       .map(
         (a, i) =>
-          `<div>${i ? "选区" : "全部"}　${names
+          `<div>${i ? (hover ? "预览" : "选区") : "全部"}　${names
             .map(
               (n, j) =>
                 `<span style="border-bottom:4px solid ${tone[j]}">${n} ${pct(
@@ -604,6 +719,7 @@ function start(root, data) {
           (100 * count(a, (x) => x.g === i)) / (current.length || 1) + "%";
         el.style.background = colors[i];
       });
+      b.disabled = !a.length;
       bind(b, unique(a, "id"));
     });
   }
@@ -623,8 +739,11 @@ function start(root, data) {
       w = strip.clientWidth,
       u = w / 15;
     const length = state.hi - state.lo + 1;
+    const right = w < 600 ? 16 : 0;
+    const plotWidth = w - 46 - right;
     const x = (d) =>
-      ((clamp(d, state.lo, state.hi) - state.lo + 0.5) * w) / length;
+      46 +
+      ((clamp(d, state.lo, state.hi) - state.lo + 0.5) * plotWidth) / length;
     const counts = (a) => {
       const out = [Array(15).fill(0), Array(15).fill(0)];
       for (const row of a) out[row.g][row.d + 7]++;
@@ -633,10 +752,27 @@ function start(root, data) {
     const curves = counts(base),
       focus = counts(subset);
     const max = Math.max(1, ...curves.flat()),
-      y = (n) => 70 - (54 * n) / max;
+      mode = +$("scaleTime").value,
+      split = mode === 2,
+      peaks = curves.map((c) =>
+        Math.max(...c.slice(state.lo + 7, state.hi + 8)),
+      ),
+      ceiling = (g) => Math.max(1, mode ? peaks[g] : Math.max(...peaks)),
+      floor = (g) => (split ? 60 + g * 64 : 124),
+      y = (n, g) => floor(g) - ((split ? 46 : 106) * n) / ceiling(g);
+    $("timeKey").textContent =
+      [
+        "评论条数 · 共同纵轴",
+        "各社区窗口内单日峰值为 100%",
+        "上方自由派 / 下方保守派 · 独立纵轴（条）",
+      ][mode] +
+      "　实线为整体 · 虚线为选区或预览 · 红线为窗口末日" +
+      (previewDay == null
+        ? ""
+        : `　${date(previewDay)} · 自由 ${curves[0][previewDay + 7]} / 保守 ${curves[1][previewDay + 7]} 条`);
     if (!time.firstChild) {
       time.innerHTML =
-        `<line x1="0" x2="100%" y1="70" y2="70" stroke="#ccc"/><g id="eventMark"><line y2="71" stroke="#898780" stroke-dasharray="3 3"/><text y="11" text-anchor="middle"></text></g><text id="maximum" y="14"></text>` +
+        `<g id="ruler"></g><g id="eventMark"><line y1="15" y2="125" stroke="#898780" stroke-dasharray="3 3"/><text y="11" text-anchor="middle">事件日</text></g><line id="cursor" y1="15" y2="125" stroke="${colors[1]}"/><line id="guide" y1="15" y2="125" stroke="#111"/>` +
         colors
           .map(
             (c, g) =>
@@ -646,18 +782,47 @@ function start(root, data) {
         days
           .map(
             (d) =>
-              `<g data-day="${d}"><text y="86" text-anchor="middle"></text><rect y="0" height="88" fill="transparent"><title/></rect></g>`,
+              `<g data-day="${d}"><text y="140" text-anchor="middle"></text><rect y="0" height="144" fill="transparent"><title/></rect></g>`,
           )
           .join("");
       strip.innerHTML =
         days.map(() => "<rect/>").join("") +
         '<rect height="26" stroke="#222" fill="#2221"/><rect width="7" height="27" rx="2"/><rect width="7" height="27" rx="2"/>';
     }
-    $("maximum").textContent = max;
+    const day = previewDay ?? state.hi;
+    for (const [id, d] of [
+      ["guide", day],
+      ["cursor", state.hi],
+    ]) {
+      $(id).setAttribute("x1", x(d));
+      $(id).setAttribute("x2", x(d));
+    }
+    $("guide").style.opacity = previewDay == null ? 0 : 1;
+    const grid = (split ? [0, 1] : [0])
+      .map((g) => {
+        const n = mode === 1 ? 100 : ceiling(g);
+        return [
+          ...new Set(
+            Array.from({ length: split ? 3 : 5 }, (_, i) =>
+              Math.round((n * i) / (split ? 2 : 4)),
+            ),
+          ),
+        ]
+          .map((t) => {
+            const pos = y((t * ceiling(g)) / n, g);
+            return `<line x1="46" x2="100%" y1="${pos}" y2="${pos}" stroke="#e6ece9"/><text x="39" y="${pos + 4}" text-anchor="end" style="fill:${split ? colors[g] : "#555"}">${t}${mode === 1 ? "%" : ""}</text>`;
+          })
+          .join("");
+      })
+      .join("");
+    if ($("ruler").dataset.key !== grid) {
+      $("ruler").innerHTML = grid;
+      $("ruler").dataset.key = grid;
+    }
     const marker = $("eventMark");
     marker.style.opacity = Number(state.lo <= 0 && state.hi >= 0);
     marker.style.transform = `translateX(${x(0)}px)`;
-    marker.lastChild.textContent = events[state.event].name;
+
     colors.forEach((c, g) => {
       const trend = $("trend" + g);
       trend.style.opacity = state.side && state.side !== g + 1 ? 0 : 1;
@@ -667,7 +832,10 @@ function start(root, data) {
           "d",
           "M" +
             days
-              .map((d) => [x(d), y(values[clamp(d, state.lo, state.hi) + 7])])
+              .map((d) => [
+                x(d),
+                y(values[clamp(d, state.lo, state.hi) + 7], g),
+              ])
               .join(" L"),
         );
         el.style.opacity = k
@@ -680,7 +848,7 @@ function start(root, data) {
       });
       trend.querySelectorAll("circle").forEach((el, i) => {
         el.setAttribute("cx", x(i - 7));
-        el.setAttribute("cy", y(curves[g][i]));
+        el.setAttribute("cy", y(curves[g][i], g));
         el.style.opacity = inRange({ d: i - 7 })
           ? subset.length
             ? 0.25
@@ -697,15 +865,22 @@ function start(root, data) {
       el.style.transform = `translateX(${x(d)}px)`;
       el.firstChild.textContent = date(d);
       const rect = el.lastChild;
-      rect.setAttribute("x", -w / length / 2);
-      rect.setAttribute("width", w / length);
+      rect.setAttribute("x", -plotWidth / length / 2);
+      rect.setAttribute("width", plotWidth / length);
       rect.firstChild.textContent = `${date(d)} · 自由 ${curves[0][i]} / 保守 ${curves[1][i]} 条`;
       const height = 2 + (23 * Math.max(curves[0][i], curves[1][i])) / max;
       bar.setAttribute("x", i * u + 1);
       bar.setAttribute("width", Math.max(0, u - 2));
       bar.setAttribute("y", 26 - height);
       bar.setAttribute("height", height);
-      bar.style.fill = visible ? "#8799a9" : "#d5d5d3";
+      bar.style.fill =
+        d === previewDay
+          ? "#111"
+          : d === state.hi
+            ? colors[1]
+            : visible
+              ? "#91aebc"
+              : "#d5dfdb";
     });
     bars[15].setAttribute("x", (state.lo + 7) * u + 1);
     bars[15].setAttribute("width", length * u - 2);
@@ -713,13 +888,26 @@ function start(root, data) {
       bars[16 + i].setAttribute("x", clamp(n * u - 3, 0, w - 7)),
     );
   }
+  let previewDay = null;
   $("time").onpointerover = (e) => {
     const el = e.target.closest("[data-day]");
+    if (el && !timer) previewDay = +el.dataset.day;
     if (el && !timer) preview(current.filter((x) => x.d === +el.dataset.day));
   };
-  $("time").onpointerleave = () => preview(null);
+  $("time").onpointerleave = () => {
+    previewDay = null;
+    preview(null);
+  };
   $("time").onclick = (e) => {
     const el = e.target.closest("[data-day]");
+    if (el && e.shiftKey)
+      return choose(
+        unique(
+          current.filter((x) => x.d === +el.dataset.day),
+          "id",
+        ),
+        true,
+      );
     if (el) range(+el.dataset.day, +el.dataset.day);
   };
   const local = (e, el) => [
@@ -736,7 +924,7 @@ function start(root, data) {
       x = local(e, strip)[0] / u - 7;
     root.classList.add("scrubbing");
     brush = {
-      old: state,
+      old: { ...state, picked: [...selected] },
       x,
       mode:
         Math.abs(x - state.lo) < 0.23
@@ -747,7 +935,6 @@ function start(root, data) {
               ? "move"
               : "new",
     };
-    selected.clear();
     previewRows = null;
     hover = null;
   };
@@ -799,19 +986,7 @@ function start(root, data) {
     render();
   };
   const map = $("map"),
-    palette = [
-      "#888",
-      "#7a6397",
-      "#25586a",
-      "#ac6341",
-      "#984143",
-      "#538680",
-      "#347451",
-      "#93723e",
-      "#3974ab",
-      "#af8b32",
-      "#664c65",
-    ];
+    palette = Array.from({ length: 11 }, (_, id) => themeColor(`topic-${id}`));
   let points = [];
   function resetMap() {
     stopZoom();
@@ -831,8 +1006,15 @@ function start(root, data) {
       const el = p.el,
         lit = active.has(p.id);
       el.style.opacity = !p.a.length ? 0.26 : active.size && !lit ? 0.15 : 0.86;
-      el.style.stroke = lit ? "#222" : p.a.length >= 50 ? "#555" : "white";
-      el.style.strokeWidth = lit ? 2 : 1;
+      el.style.strokeDasharray = hover && lit ? "3 2" : "";
+      el.style.stroke = selected.has(p.id)
+        ? "#111"
+        : lit
+          ? "#a56514"
+          : p.a.length >= 50
+            ? "#555"
+            : "white";
+      el.style.strokeWidth = selected.has(p.id) || lit ? 2 : 1;
     }
     map
       .querySelector(".brushShape")
@@ -911,7 +1093,7 @@ function start(root, data) {
       map.dataset.event = state.event;
       map.innerHTML =
         points.map((p) => `<path id="dot${p.id}"></path>`).join("") +
-        '<g></g><polygon class="brushShape" stroke="#222" fill="#2f527522"/><g class="callouts"></g>';
+        '<g></g><polygon class="brushShape" stroke="#222" fill="#32678922"/><g class="callouts"></g>';
     }
     for (const p of points) {
       p.X = w / 2 + p.x * (w / 2 - 18) * zoom + dx;
@@ -955,7 +1137,8 @@ function start(root, data) {
             : p.title.slice(0, zoom < 3 ? 21 : 38) +
               (zoom >= 3 ? ` · ${date(p.d)} · ${p.a.length}条` : "");
       if (!text) continue;
-      const width = text.length * (zoom < 1.5 ? 12 : 6.6),
+      hitContext.font = "13px " + getComputedStyle(map).fontFamily;
+      const width = Math.ceil(hitContext.measureText(text).width) + 10,
         x = p.X + 6,
         y = p.Y - 6;
       if (
@@ -1127,9 +1310,9 @@ function start(root, data) {
   };
 
   const field = () => ($("unit").value === "0" ? "words" : "pairs");
-  function vocab(a) {
+  function vocab(a, weight = $("weight").value) {
     const tokenField = field(),
-      key = ["c", "u", "id"][$("weight").value],
+      key = ["c", "u", "id"][weight],
       m = new Map(),
       den = [];
     for (let g = 0; g < 2; g++) {
@@ -1167,7 +1350,7 @@ function start(root, data) {
     const { list, den } = vocab(current),
       box = $("words");
     $("den").textContent =
-      `覆盖率 · 自由 / 保守　分母 ${den.join(" / ")}　☆ 固定`;
+      `${$("weight").selectedOptions[0].text} · 自由 / 保守 ${den.join(" / ")}　☆ 固定 · 双击语境`;
     const shown = list.slice(0, 10);
     if (pin && !shown.some((x) => x.word === pin))
       shown.unshift(
@@ -1190,18 +1373,27 @@ function start(root, data) {
       b.style.transform = `translateY(${i * 27}px)`;
       b.innerHTML = `<button>${word === pin ? "★" : "☆"}</button><b>${esc(word)}</b>${nums.map((n, j) => `<span style="color:${colors[j]};background:linear-gradient(to right,${colors[j]}24 ${rates[j] * 100}%,transparent 0)">${pct(n, den[j])}</span>`).join("")}`;
       if (!b.parentNode) box.append(b);
-      if (!brush && box.children.length) {
+      if (!brush && box.children.length && old.size) {
         if (
           !b.dataset.seen &&
           !matchMedia("(prefers-reduced-motion: reduce)").matches
         )
           b.animate(
-            [{ background: "#eeddb1" }, { background: "transparent" }],
+            [{ background: "#f7edda" }, { background: "transparent" }],
             500,
           );
       }
       b.dataset.seen = "1";
-      b.onclick = () => kwic([word]);
+      b.title = "点击锁定包含此词的帖子 · 双击查看语境";
+      b.onclick = (e) =>
+        choose(
+          unique(
+            current.filter((x) => x[field()].includes(word)),
+            "id",
+          ),
+          e.shiftKey,
+        );
+      b.ondblclick = () => kwic([word]);
       b.querySelector("button").onclick = (e) => {
         e.stopPropagation();
         pin = pin === word ? "" : word;
@@ -1289,7 +1481,15 @@ function start(root, data) {
         if (n[i]) preview(current.filter((x) => 3 * x.v + x.r === i));
       };
       b.onmouseleave = () => preview(null);
-      b.onclick = () => {
+      b.onclick = (e) => {
+        if (e.shiftKey)
+          return choose(
+            unique(
+              current.filter((x) => 3 * x.v + x.r === i),
+              "id",
+            ),
+            true,
+          );
         if (n[i]) commit({ flow: state.flow === i + 1 ? null : i + 1 });
       };
     });
@@ -1473,11 +1673,12 @@ function start(root, data) {
         (!state.keep || state.keep.includes(x.id)) &&
         (!state.flow || x.v * 3 + x.r === state.flow - 1),
     );
+    const shortWord = (w) => (w.length > 18 ? w.slice(0, 17) + "…" : w);
     const sorted = rank(source, (x) => x.id),
       removed = new Set(state.exclude);
     open(
-      "如果去掉这篇帖子？",
-      `<div class="tools">排除前 <input id="top" type="range" min="0" max="${Math.min(10, sorted.length)}" value="0"><b id="number"></b><button id="apply">应用到工作台</button>灰虚线为排除前 · 悬停试算，勾选锁定 · 峰值按评论日计算</div><div class="split"><div id="check">${sorted.map(([id, a]) => `<label><input type="checkbox" value="${id}" ${removed.has(id) ? "checked" : ""}> ${a.length} · ${esc(posts.get(id).title)}</label>`).join("")}</div><div id="result"></div></div>`,
+      "热帖影响 · 按窗口内评论量降序排除",
+      `<div class="tools">排除前 <input id="top" type="range" min="0" max="${sorted.length}" value="0"><b id="number"></b><button id="apply">应用到工作台</button>灰虚线为排除前 · 悬停试算，勾选锁定 · 峰值按评论日计算</div><div class="split"><div id="check">${sorted.map(([id, a]) => `<label><input type="checkbox" value="${id}" ${removed.has(id) ? "checked" : ""}> ${a.length} · ${esc(posts.get(id).title)}</label>`).join("")}</div><div id="result"></div></div>`,
     );
     const original = vocab(source).list;
     let previousLines = [],
@@ -1560,7 +1761,36 @@ function start(root, data) {
         )}`;
       $("number").textContent = removed.size + " 帖";
       $("result").innerHTML =
-        `<div class="split">${peakRows}</div><p><b>${["双社区合计", "自由派", "保守派"][state.side]}</b>　原始　${summary(source)}</p><p>${extra ? "预览" : "当前"}　${summary(a)}</p>` +
+        `<div class="split">${[source, a]
+          .map(
+            (r, i) =>
+              `<div><b>${i ? "排除后" : "原始"} · VADER</b><div class="moodbar">${names
+                .map(
+                  (_, k) =>
+                    `<i style="background:${tone[k]};width:${
+                      r.length
+                        ? pct(
+                            count(r, (x) => x.v === k),
+                            r.length,
+                          )
+                        : "0%"
+                    }"></i>`,
+                )
+                .join("")}</div>${names
+                .map(
+                  (n, k) =>
+                    n +
+                    " " +
+                    pct(
+                      count(r, (x) => x.v === k),
+                      r.length,
+                    ),
+                )
+                .join("　")}</div>`,
+          )
+          .join(
+            "",
+          )}</div><hr><div class="split">${peakRows}</div><p><b>${["双社区合计", "自由派", "保守派"][state.side]}</b>　原始　${summary(source)}</p><p>${extra ? "预览" : "当前"}　${summary(a)}</p>` +
         ["comments", "authors"]
           .map((k, i) => {
             const curves = [source, a].map((r) => series(r, k)),
@@ -1581,7 +1811,7 @@ function start(root, data) {
               .map((r, j) =>
                 line(
                   r.map((n, i) => [20 + i * 36, 78 - (70 * n) / max]),
-                  j ? "#2f5275" : "#aaa",
+                  j ? colors[0] : "#aaa",
                   j ? "" : "5 3",
                   3,
                 ),
@@ -1591,19 +1821,19 @@ function start(root, data) {
               )}${days.map((d, i) => label(20 + i * 36, 96, d)).join("")}</svg>`;
           })
           .join("") +
-        `<b>用词排名变化</b><svg viewBox="0 0 550 216">${original
+        `<b>用词排名变化 · ${$("weight").selectedOptions[0].text} / ${$("sort").selectedOptions[0].text}</b><svg viewBox="0 0 550 216">${original
           .slice(0, 10)
           .map(({ word }, i) => {
             const j = after.findIndex((x) => x.word === word);
             return (
-              label(4, 16 + i * 21, i + 1 + " " + word, "start") +
+              label(4, 16 + i * 21, i + 1 + " " + shortWord(word), "start") +
               (j >= 0 && j < 10
                 ? line(
                     [
                       [190, 12 + i * 21],
                       [345, 12 + j * 21],
                     ],
-                    "#9e3834",
+                    colors[1],
                   )
                 : label(
                     200,
@@ -1612,7 +1842,12 @@ function start(root, data) {
                     "start",
                   )) +
               (after[i]
-                ? label(540, 16 + i * 21, after[i].word + " " + (i + 1), "end")
+                ? label(
+                    540,
+                    16 + i * 21,
+                    shortWord(after[i].word) + " " + (i + 1),
+                    "end",
+                  )
                 : "")
             );
           })
@@ -1635,7 +1870,7 @@ function start(root, data) {
     function syncTop() {
       const n = sorted.filter(([id]) => removed.has(id)).length;
       $("top").value = sorted.slice(0, n).every(([id]) => removed.has(id))
-        ? Math.min(10, n)
+        ? n
         : 0;
     }
     syncTop();
@@ -1726,7 +1961,7 @@ function start(root, data) {
             const delta =
               count(p.a, (x) => x.g) / (den[1] || 1) -
               count(p.a, (x) => !x.g) / (den[0] || 1);
-            return `<g data-node="${nodes.indexOf(p)}" opacity="${focus && p !== focus && !near.has(p) ? 0.3 : 1}"><circle cx="${p.x}" cy="${p.y}" r="${4 + Math.sqrt(p.a.length)}" fill="${Math.abs(delta) < 0.005 ? "#858b92" : colors[+(delta > 0)]}" stroke="${fixed === p ? "#111" : "white"}" stroke-width="3"/>${label(p.x, p.y - 10, p.w)}</g>`;
+            return `<g data-node="${nodes.indexOf(p)}" opacity="${focus && p !== focus && !near.has(p) ? 0.3 : 1}"><circle cx="${p.x}" cy="${p.y}" r="${4 + Math.sqrt(p.a.length)}" fill="${Math.abs(delta) < 0.005 ? "#859193" : colors[+(delta > 0)]}" stroke="${fixed === p ? "#111" : "white"}" stroke-width="3"/>${label(p.x, p.y - 10, p.w)}</g>`;
           })
           .join("");
       if (!focus) {
@@ -1867,7 +2102,7 @@ function start(root, data) {
             diff = s.values[1].map((v, i) =>
               v === null || s.values[0][i] === null ? null : v - s.values[0][i],
             );
-          return `<div><h3>${events[s.event].name} · ${count(s.b, (x) => visible(x.g) && x.d >= lo && x.d <= hi)} 条</h3><svg viewBox="0 0 600 365"><rect x="${x(lo + 7) - 18}" y="0" width="${(hi - lo + 1) * 38}" height="365" fill="#2f527510"/>${line(
+          return `<div><h3>${events[s.event].name} · ${count(s.b, (x) => visible(x.g) && x.d >= lo && x.d <= hi)} 条</h3><svg viewBox="0 0 600 365"><rect x="${x(lo + 7) - 18}" y="0" width="${(hi - lo + 1) * 38}" height="365" fill="#32678910"/>${line(
             [
               [298, 0],
               [298, 365],
@@ -2197,7 +2432,7 @@ function start(root, data) {
         .map(([t, r]) => esc(t) + " " + r.length)
         .join("　")}<svg viewBox="0 0 480 95">${line(
         s.map((n, i) => [16 + i * 32, 70 - (60 * n) / Math.max(1, ...s)]),
-        "#2f5275",
+        colors[0],
       )}${days.map((d, i) => label(16 + i * 32, 90, d)).join("")}</svg>`;
       const scroll = append === true ? $("talk").scrollTop : 0;
       $("talk").innerHTML = subset
@@ -2275,7 +2510,7 @@ function start(root, data) {
         q = new DOMPoint(e.clientX, e.clientY).matrixTransform(inverse);
       scatter.insertAdjacentHTML(
         "beforeend",
-        `<rect x="${Math.min(p.x, q.x)}" y="${Math.min(p.y, q.y)}" width="${Math.abs(p.x - q.x)}" height="${Math.abs(p.y - q.y)}" stroke="#222" fill="#2f52751a"/>`,
+        `<rect x="${Math.min(p.x, q.x)}" y="${Math.min(p.y, q.y)}" width="${Math.abs(p.x - q.x)}" height="${Math.abs(p.y - q.y)}" stroke="#222" fill="#3267891a"/>`,
       );
     };
     scatter.onpointercancel = () => {
@@ -2299,7 +2534,153 @@ function start(root, data) {
     $("view").onchange = $("order").onchange = paint;
     paint();
   };
+  const startFlow = location.hash === "#flow";
+  const storageKey = "review:states:1";
+  function readShelf() {
+    try {
+      const items = JSON.parse(localStorage.getItem(storageKey));
+      if (!Array.isArray(items)) return [];
+      return items.filter(item => item &&
+        typeof item.title === "string" && typeof item.query === "string" &&
+        typeof item.filter === "string" && typeof item.key === "string" &&
+        Array.isArray(item.values) && item.values.length === 6 &&
+        Array.isArray(item.words) && item.words.every(word => Array.isArray(word) && word.length === 3)
+      ).map(item => {
+        if (item.version === 2) return item;
+        // Older snapshots formatted the peak with its array index instead of relative day.
+        const event = new URLSearchParams(item.query).get("explore");
+        const year = Object.hasOwn(events, event) ? Number(events[event].day.slice(0, 4)) : null;
+        const values = [...item.values];
+        if (year && typeof values[5] === "string") {
+          values[5] = values[5].replace(/\b(\d{2})-(\d{2})\b/g, (_, month, day) =>
+            new Date(Date.UTC(year, Number(month) - 1, Number(day)) - 7 * 86400000).toISOString().slice(5, 10));
+        }
+        return { ...item, version: 2, values };
+      });
+    } catch {
+      return [];
+    }
+  }
+  function snapshot(weight = $("weight").value) {
+    const q = new URLSearchParams(location.search);
+    q.set("wmode", ["comment", "author", "thread"][weight]);
+    const daily = days.map((d) => count(current, (x) => x.d === d)),
+      peak = Math.max(...daily);
+    const { list, den } = vocab(current, weight);
+    return {
+      version: 2,
+      title:
+        events[state.event].name +
+        " · " +
+        date(state.lo) +
+        " 至 " +
+        date(state.hi) +
+        " · " +
+        $("weight").options[weight].text +
+        " · 排除 " +
+        state.exclude.length +
+        " 帖",
+      filter: [
+        $("side").selectedOptions[0].text,
+        $("filters").textContent.replaceAll("×", ""),
+        $("selection").textContent.split(" · 预览")[0],
+      ].join("　"),
+      query: q.toString(),
+      values: [
+        byPost.size,
+        current.length,
+        unique(current, "u").size,
+        pct(
+          count(current, (x) => x.v === 2),
+          current.length,
+        ),
+        pct(
+          count(current, (x) => x.v !== x.r),
+          current.length,
+        ),
+        peak
+          ? daily.flatMap((n, i) => (n === peak ? [date(days[i])] : [])).join(" / ") +
+            " · " +
+            peak +
+            " 条"
+          : "—",
+      ],
+      key: [
+        $("unit").selectedOptions[0].text,
+        $("sort").selectedOptions[0].text,
+        "自由 / 保守分母 " + den.join(" / "),
+      ].join(" · "),
+      words: list
+        .slice(0, 10)
+        .map(({ word, nums }) => [
+          word,
+          pct(nums[0], den[0]),
+          pct(nums[1], den[1]),
+        ]),
+    };
+  }
+  function compareStates(items) {
+    open(
+      "分析状态对照",
+      '<p>两栏均统计各自筛选窗口的全部评论。选中帖子只做标记，使用「仅查看选中项」可限定统计范围。</p><div class="split" id="columns"></div>',
+    );
+    for (const [i, name] of ["A", "B"].entries()) {
+      const col = document.createElement("div");
+      col.innerHTML = `<div class="tools"><b>${name}</b>${select(
+        "state" + name,
+        items.map((v, j) => j + 1 + " · " + esc(v.title)),
+      )}</div><article></article>`;
+      $("columns").append(col);
+      const pick = $("state" + name);
+      pick.selectedIndex = i ? items.length - 1 : Math.max(0, items.length - 2);
+      const display = () => {
+        const v = items[pick.selectedIndex];
+        col.lastChild.innerHTML = `<p>${esc(v.filter)}</p>${["有评论帖子", "评论", "参与人数", "负面 / 全部评论 · VADER", "模型分歧 / 全部评论", "单日峰值"].map((label, k) => `<div class="statline">${label}<b>${esc(v.values[k])}</b></div>`).join("")}<h3>${esc(v.key)}</h3>${v.words.map(([w, a, b], j) => `<div class="statline">${j + 1}　${esc(w)}<b>${a} / ${b}</b></div>`).join("") || "当前窗口无词项"}<p><a href="?${esc(v.query)}">恢复此状态 ↗</a></p>`;
+      };
+      pick.onchange = display;
+      display();
+    }
+  }
+  $("weights").onclick = () => {
+    stop();
+    save();
+    compareStates([snapshot("0"), snapshot("1"), snapshot("2")]);
+    $("stateA").selectedIndex = 0;
+    $("stateA").onchange();
+  };
+  $("capture").onclick = () => {
+    stop();
+    save();
+    const items = readShelf();
+    items.push(snapshot());
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(items));
+      $("archive").textContent = "并排比较 · 已存 " + items.length;
+    } catch {
+      open("保存失败", "浏览器存储不可用或已满，请复制地址栏链接。");
+    }
+  };
+  $("archive").onclick = () => {
+    stop();
+    save();
+    const items = readShelf();
+    if (!items.length)
+      return open(
+        "并排比较",
+        "先保存一组状态，再改变日期、用词权重或排除热帖，打开此处与当前窗口对照。",
+      );
+    const now = snapshot();
+    now.title = "当前 · " + now.title;
+    if (items.length === 1 || items.at(-1).query !== now.query) items.push(now);
+    compareStates(items);
+  };
+  if (readShelf().length)
+    $("archive").textContent = "并排比较 · 已存 " + readShelf().length;
+  root.classList.add("scrubbing");
   render();
+  root.getBoundingClientRect();
+  root.classList.remove("scrubbing");
+  if (startFlow) $("flow").scrollIntoView({ block: "center" });
   window.addEventListener("resize", () => {
     link(true);
   });

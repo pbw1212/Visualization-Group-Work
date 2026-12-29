@@ -2134,7 +2134,7 @@
           "event", "lo", "hi", "metric", "topic", "side", "exclude", "inspect",
           "token", "compare", "wmode", "pwin", "sentiment", "direction", "author",
           "target", "user", "location", "domain", "threshold", "min_history",
-          "sm", "emotion_scope", "threads",
+          "sm", "emotion_scope", "threads", "scope", "flow",
         ];
         const normKey = keys.map(k => (url.searchParams.has(k) ? k + "=" + url.searchParams.get(k) : "")).join("&");
         let cached = cacheGet(normKey);

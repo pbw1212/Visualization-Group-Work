@@ -44,11 +44,40 @@ const ReviewLink = (() => {
     author: "回复人",
     target: "回复对象",
   };
+  const choices = {
+    sentiment: ["positive", "neutral", "negative"],
+    location: sides,
+    direction: ["cross", ...sides.flatMap(a => sides.map(b => a + ">" + b))],
+    threshold: ["0.7", "0.8", "0.9"],
+    min_history: ["3", "5", "6", "10", "20"],
+    sm: ["vader", "roberta"],
+    wmode: ["comment", "author", "thread"],
+    pwin: ["3", "5", "7"],
+    sym: ["1"], same: ["1"],
+    mode: ["words", "phrases"],
+    metric: ["comments", "weighted", "shares", "authors"],
+    scale: ["main", "nested32", "full"],
+    emotion_scope: ["all", "word"],
+    colors: ["side", "topic"], sortBy: ["count", "impact"],
+    stab: ["top_share", "order_match", "peak_prob", "cross_zero"],
+  };
+  const patterns = {
+    token: /^[\w' -]{1,80}$/, compare: /^[\w' -]{1,80}$/,
+    domain: /^[a-z0-9.-]{1,80}$/,
+    user: /^U-[a-f0-9]+$/, author: /^U-[a-f0-9]+$/, target: /^U-[a-f0-9]+$/,
+    inspect: /^T-[a-f0-9]+$/, pair: /^\d{1,9}$/,
+  };
+  let topics = {};
   function carry(q) {
     const out = {};
-    for (const k of keys)
-      if (q.has(k) && q.get(k) !== "" && !(k === "topic" && q.get(k) === "-1"))
-        out[k] = q.get(k);
+    for (const k of keys) {
+      const value = q.get(k);
+      if (!value) continue;
+      const valid = k === "topic" ? Object.hasOwn(topics, value)
+        : choices[k] ? choices[k].includes(value) : patterns[k]?.test(value);
+      if (valid) out[k] = ["token", "compare"].includes(k) ? value.toLowerCase() : value;
+    }
+    if (out.token?.includes(" ") && !out.mode) out.mode = "phrases";
     return out;
   }
   function put(q, obj) {
@@ -66,6 +95,7 @@ const ReviewLink = (() => {
     pattern;
   function configure(raw) {
     stop = new Set(raw.stop_words || []);
+    topics = raw.meta?.topics || {};
   }
   function tokenHit(x, token) {
     if (search !== token) {

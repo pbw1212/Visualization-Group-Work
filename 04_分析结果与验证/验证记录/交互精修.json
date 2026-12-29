@@ -1,0 +1,502 @@
+{
+  "browser": "159.0.4402.78",
+  "tests": [
+    {
+      "case": "local-1366x768",
+      "captures": [
+        "local-1366x768-selection-details.png",
+        "local-1366x768-selection.png",
+        "local-1366x768-normalized.png",
+        "local-1366x768-experiment.png",
+        "local-1366x768-states.png",
+        "local-1366x768-weights.png",
+        "local-1366x768-brush-details.png",
+        "local-1366x768-brush.png",
+        "local-1366x768-empty-details.png",
+        "local-1366x768-empty.png",
+        "local-1366x768-overview.png",
+        "local-1366x768-words.png",
+        "local-1366x768-phase.png",
+        "local-1366x768-replies.png",
+        "local-1366x768-model.png"
+      ],
+      "layout": [
+        [
+          "selection",
+          []
+        ],
+        [
+          "normalized",
+          []
+        ],
+        [
+          "experiment",
+          []
+        ],
+        [
+          "states",
+          []
+        ],
+        [
+          "weights",
+          []
+        ],
+        [
+          "brush",
+          []
+        ],
+        [
+          "empty",
+          []
+        ],
+        [
+          "overview",
+          []
+        ],
+        [
+          "words",
+          []
+        ],
+        [
+          "phase",
+          []
+        ],
+        [
+          "replies",
+          []
+        ],
+        [
+          "model",
+          []
+        ]
+      ],
+      "metrics": "选区与窗口整体　深色为命中，浅色为当前筛选整体。帖数仅计有评论帖，社区、负面和首帖占比均以各组评论数为分母。\n帖子占比\n32.5% / 100.0%\n评论占比\n53.3% / 100.0%\n自由派占比\n10.6% / 13.4%\n篇均评论\n30.0 / 18.3\n负面 · VADER\n31.3% / 32.9%\n首位热帖占比\n44.5% / 23.7%\n保守派占比\n89.4% / 86.6%",
+      "pause": "已选 39 帖 · 命中 4 帖",
+      "experiment": "原始 · VADER\n正 42.5%　中 24.6%　负 32.9%\n排除后 · VADER\n正 40.0%　中 26.3%　负 33.7%\n自由派\n评论峰值　11-07 (76) → 11-07 (76)\n人数峰值　11-07 (54) → 11-07 (54)\n保守派\n评论峰值　11-03 (579) → 11-03 (146)\n人数峰值　11-03 (280) → 11-01 (97)\n\n双社区合计　原始　2199 条 · 负面 32.9% · 1212 人 · 前十作者 7.4%\n\n当前　1534 条 · 负面 33.7% · 931 人 · 前十作者 7.0%\n\n评论量峰值　11-03 (584) → 11-07 (177)\n-7\n-6\n-5\n-4\n-3\n-2\n-1\n0\n1\n2\n3\n4\n5\n6\n7\n发言人数峰值　11-03 (282) → 11-07 (130)\n-7\n-6\n-5\n-4\n-3\n-2\n-1\n0\n1\n2\n3\n4\n5\n6\n7\n用词排名变化 · 评论等权 / 频率差\n1 trump\ntrump 1\n2 states\n→ 98\nanswer 2\n3 electoral\n→ 1876\npolls 3\n4 college\n→ 1318\nperson 4",
+      "brush": "已选 120 帖 · 命中 120 帖",
+      "overview": "39 帖 · 1171 条评论　自由 124 / 保守 1047　负面 31.3%",
+      "words": "9 帖 · 25 条评论　自由 16 / 保守 9　负面 48.0%",
+      "phase": "38 帖 · 675 条评论　自由 124 / 保守 551　负面 34.1%",
+      "replies": "5 帖 · 8 条评论　自由 8 / 保守 0　负面 25.0%",
+      "model": "0 帖 · 0 条评论　自由 0 / 保守 0　负面 —",
+      "errors": []
+    },
+    {
+      "case": "local-1440x900",
+      "captures": [
+        "local-1440x900-selection-details.png",
+        "local-1440x900-selection.png",
+        "local-1440x900-normalized.png",
+        "local-1440x900-experiment.png",
+        "local-1440x900-states.png",
+        "local-1440x900-weights.png",
+        "local-1440x900-brush-details.png",
+        "local-1440x900-brush.png",
+        "local-1440x900-empty-details.png",
+        "local-1440x900-empty.png",
+        "local-1440x900-overview.png",
+        "local-1440x900-words.png",
+        "local-1440x900-phase.png",
+        "local-1440x900-replies.png",
+        "local-1440x900-model.png"
+      ],
+      "layout": [
+        [
+          "selection",
+          []
+        ],
+        [
+          "normalized",
+          []
+        ],
+        [
+          "experiment",
+          []
+        ],
+        [
+          "states",
+          []
+        ],
+        [
+          "weights",
+          []
+        ],
+        [
+          "brush",
+          []
+        ],
+        [
+          "empty",
+          []
+        ],
+        [
+          "overview",
+          []
+        ],
+        [
+          "words",
+          []
+        ],
+        [
+          "phase",
+          []
+        ],
+        [
+          "replies",
+          []
+        ],
+        [
+          "model",
+          []
+        ]
+      ],
+      "metrics": "选区与窗口整体　深色为命中，浅色为当前筛选整体。帖数仅计有评论帖，社区、负面和首帖占比均以各组评论数为分母。\n帖子占比\n32.5% / 100.0%\n评论占比\n53.3% / 100.0%\n自由派占比\n10.6% / 13.4%\n篇均评论\n30.0 / 18.3\n负面 · VADER\n31.3% / 32.9%\n首位热帖占比\n44.5% / 23.7%\n保守派占比\n89.4% / 86.6%",
+      "pause": "已选 39 帖 · 命中 4 帖",
+      "experiment": "原始 · VADER\n正 42.5%　中 24.6%　负 32.9%\n排除后 · VADER\n正 40.0%　中 26.3%　负 33.7%\n自由派\n评论峰值　11-07 (76) → 11-07 (76)\n人数峰值　11-07 (54) → 11-07 (54)\n保守派\n评论峰值　11-03 (579) → 11-03 (146)\n人数峰值　11-03 (280) → 11-01 (97)\n\n双社区合计　原始　2199 条 · 负面 32.9% · 1212 人 · 前十作者 7.4%\n\n当前　1534 条 · 负面 33.7% · 931 人 · 前十作者 7.0%\n\n评论量峰值　11-03 (584) → 11-07 (177)\n-7\n-6\n-5\n-4\n-3\n-2\n-1\n0\n1\n2\n3\n4\n5\n6\n7\n发言人数峰值　11-03 (282) → 11-07 (130)\n-7\n-6\n-5\n-4\n-3\n-2\n-1\n0\n1\n2\n3\n4\n5\n6\n7\n用词排名变化 · 评论等权 / 频率差\n1 trump\ntrump 1\n2 states\n→ 98\nanswer 2\n3 electoral\n→ 1876\npolls 3\n4 college\n→ 1318\nperson 4",
+      "brush": "已选 120 帖 · 命中 120 帖",
+      "overview": "39 帖 · 1171 条评论　自由 124 / 保守 1047　负面 31.3%",
+      "words": "9 帖 · 25 条评论　自由 16 / 保守 9　负面 48.0%",
+      "phase": "38 帖 · 675 条评论　自由 124 / 保守 551　负面 34.1%",
+      "replies": "5 帖 · 8 条评论　自由 8 / 保守 0　负面 25.0%",
+      "model": "0 帖 · 0 条评论　自由 0 / 保守 0　负面 —",
+      "errors": []
+    },
+    {
+      "case": "local-1920x1080",
+      "captures": [
+        "local-1920x1080-selection-details.png",
+        "local-1920x1080-selection.png",
+        "local-1920x1080-normalized.png",
+        "local-1920x1080-experiment.png",
+        "local-1920x1080-states.png",
+        "local-1920x1080-weights.png",
+        "local-1920x1080-brush-details.png",
+        "local-1920x1080-brush.png",
+        "local-1920x1080-empty-details.png",
+        "local-1920x1080-empty.png",
+        "local-1920x1080-overview.png",
+        "local-1920x1080-words.png",
+        "local-1920x1080-phase.png",
+        "local-1920x1080-replies.png",
+        "local-1920x1080-model.png"
+      ],
+      "layout": [
+        [
+          "selection",
+          []
+        ],
+        [
+          "normalized",
+          []
+        ],
+        [
+          "experiment",
+          []
+        ],
+        [
+          "states",
+          []
+        ],
+        [
+          "weights",
+          []
+        ],
+        [
+          "brush",
+          []
+        ],
+        [
+          "empty",
+          []
+        ],
+        [
+          "overview",
+          []
+        ],
+        [
+          "words",
+          []
+        ],
+        [
+          "phase",
+          []
+        ],
+        [
+          "replies",
+          []
+        ],
+        [
+          "model",
+          []
+        ]
+      ],
+      "metrics": "选区与窗口整体　深色为命中，浅色为当前筛选整体。帖数仅计有评论帖，社区、负面和首帖占比均以各组评论数为分母。\n帖子占比\n32.5% / 100.0%\n评论占比\n53.3% / 100.0%\n自由派占比\n10.6% / 13.4%\n篇均评论\n30.0 / 18.3\n负面 · VADER\n31.3% / 32.9%\n首位热帖占比\n44.5% / 23.7%\n保守派占比\n89.4% / 86.6%",
+      "pause": "已选 39 帖 · 命中 4 帖",
+      "experiment": "原始 · VADER\n正 42.5%　中 24.6%　负 32.9%\n排除后 · VADER\n正 40.0%　中 26.3%　负 33.7%\n自由派\n评论峰值　11-07 (76) → 11-07 (76)\n人数峰值　11-07 (54) → 11-07 (54)\n保守派\n评论峰值　11-03 (579) → 11-03 (146)\n人数峰值　11-03 (280) → 11-01 (97)\n\n双社区合计　原始　2199 条 · 负面 32.9% · 1212 人 · 前十作者 7.4%\n\n当前　1534 条 · 负面 33.7% · 931 人 · 前十作者 7.0%\n\n评论量峰值　11-03 (584) → 11-07 (177)\n-7\n-6\n-5\n-4\n-3\n-2\n-1\n0\n1\n2\n3\n4\n5\n6\n7\n发言人数峰值　11-03 (282) → 11-07 (130)\n-7\n-6\n-5\n-4\n-3\n-2\n-1\n0\n1\n2\n3\n4\n5\n6\n7\n用词排名变化 · 评论等权 / 频率差\n1 trump\ntrump 1\n2 states\n→ 98\nanswer 2\n3 electoral\n→ 1876\npolls 3\n4 college\n→ 1318\nperson 4",
+      "brush": "已选 120 帖 · 命中 120 帖",
+      "overview": "39 帖 · 1171 条评论　自由 124 / 保守 1047　负面 31.3%",
+      "words": "9 帖 · 25 条评论　自由 16 / 保守 9　负面 48.0%",
+      "phase": "38 帖 · 675 条评论　自由 124 / 保守 551　负面 34.1%",
+      "replies": "5 帖 · 8 条评论　自由 8 / 保守 0　负面 25.0%",
+      "model": "0 帖 · 0 条评论　自由 0 / 保守 0　负面 —",
+      "errors": []
+    },
+    {
+      "case": "static-1366x768",
+      "captures": [
+        "static-1366x768-selection-details.png",
+        "static-1366x768-selection.png",
+        "static-1366x768-normalized.png",
+        "static-1366x768-experiment.png",
+        "static-1366x768-states.png",
+        "static-1366x768-weights.png",
+        "static-1366x768-brush-details.png",
+        "static-1366x768-brush.png",
+        "static-1366x768-empty-details.png",
+        "static-1366x768-empty.png",
+        "static-1366x768-overview.png",
+        "static-1366x768-words.png",
+        "static-1366x768-phase.png",
+        "static-1366x768-replies.png",
+        "static-1366x768-model.png"
+      ],
+      "layout": [
+        [
+          "selection",
+          []
+        ],
+        [
+          "normalized",
+          []
+        ],
+        [
+          "experiment",
+          []
+        ],
+        [
+          "states",
+          []
+        ],
+        [
+          "weights",
+          []
+        ],
+        [
+          "brush",
+          []
+        ],
+        [
+          "empty",
+          []
+        ],
+        [
+          "overview",
+          []
+        ],
+        [
+          "words",
+          []
+        ],
+        [
+          "phase",
+          []
+        ],
+        [
+          "replies",
+          []
+        ],
+        [
+          "model",
+          []
+        ]
+      ],
+      "metrics": "选区与窗口整体　深色为命中，浅色为当前筛选整体。帖数仅计有评论帖，社区、负面和首帖占比均以各组评论数为分母。\n帖子占比\n32.5% / 100.0%\n评论占比\n53.3% / 100.0%\n自由派占比\n10.6% / 13.4%\n篇均评论\n30.0 / 18.3\n负面 · VADER\n31.3% / 32.9%\n首位热帖占比\n44.5% / 23.7%\n保守派占比\n89.4% / 86.6%",
+      "pause": "已选 39 帖 · 命中 4 帖",
+      "experiment": "原始 · VADER\n正 42.5%　中 24.6%　负 32.9%\n排除后 · VADER\n正 40.0%　中 26.3%　负 33.7%\n自由派\n评论峰值　11-07 (76) → 11-07 (76)\n人数峰值　11-07 (54) → 11-07 (54)\n保守派\n评论峰值　11-03 (579) → 11-03 (146)\n人数峰值　11-03 (280) → 11-01 (97)\n\n双社区合计　原始　2199 条 · 负面 32.9% · 1212 人 · 前十作者 7.4%\n\n当前　1534 条 · 负面 33.7% · 931 人 · 前十作者 7.0%\n\n评论量峰值　11-03 (584) → 11-07 (177)\n-7\n-6\n-5\n-4\n-3\n-2\n-1\n0\n1\n2\n3\n4\n5\n6\n7\n发言人数峰值　11-03 (282) → 11-07 (130)\n-7\n-6\n-5\n-4\n-3\n-2\n-1\n0\n1\n2\n3\n4\n5\n6\n7\n用词排名变化 · 评论等权 / 频率差\n1 trump\ntrump 1\n2 states\n→ 98\nanswer 2\n3 electoral\n→ 1876\npolls 3\n4 college\n→ 1318\nperson 4",
+      "brush": "已选 120 帖 · 命中 120 帖",
+      "overview": "39 帖 · 1171 条评论　自由 124 / 保守 1047　负面 31.3%",
+      "words": "9 帖 · 25 条评论　自由 16 / 保守 9　负面 48.0%",
+      "phase": "38 帖 · 675 条评论　自由 124 / 保守 551　负面 34.1%",
+      "replies": "5 帖 · 8 条评论　自由 8 / 保守 0　负面 25.0%",
+      "model": "0 帖 · 0 条评论　自由 0 / 保守 0　负面 —",
+      "errors": []
+    },
+    {
+      "case": "static-1440x900",
+      "captures": [
+        "static-1440x900-selection-details.png",
+        "static-1440x900-selection.png",
+        "static-1440x900-normalized.png",
+        "static-1440x900-experiment.png",
+        "static-1440x900-states.png",
+        "static-1440x900-weights.png",
+        "static-1440x900-brush-details.png",
+        "static-1440x900-brush.png",
+        "static-1440x900-empty-details.png",
+        "static-1440x900-empty.png",
+        "static-1440x900-overview.png",
+        "static-1440x900-words.png",
+        "static-1440x900-phase.png",
+        "static-1440x900-replies.png",
+        "static-1440x900-model.png"
+      ],
+      "layout": [
+        [
+          "selection",
+          []
+        ],
+        [
+          "normalized",
+          []
+        ],
+        [
+          "experiment",
+          []
+        ],
+        [
+          "states",
+          []
+        ],
+        [
+          "weights",
+          []
+        ],
+        [
+          "brush",
+          []
+        ],
+        [
+          "empty",
+          []
+        ],
+        [
+          "overview",
+          []
+        ],
+        [
+          "words",
+          []
+        ],
+        [
+          "phase",
+          []
+        ],
+        [
+          "replies",
+          []
+        ],
+        [
+          "model",
+          []
+        ]
+      ],
+      "metrics": "选区与窗口整体　深色为命中，浅色为当前筛选整体。帖数仅计有评论帖，社区、负面和首帖占比均以各组评论数为分母。\n帖子占比\n32.5% / 100.0%\n评论占比\n53.3% / 100.0%\n自由派占比\n10.6% / 13.4%\n篇均评论\n30.0 / 18.3\n负面 · VADER\n31.3% / 32.9%\n首位热帖占比\n44.5% / 23.7%\n保守派占比\n89.4% / 86.6%",
+      "pause": "已选 39 帖 · 命中 4 帖",
+      "experiment": "原始 · VADER\n正 42.5%　中 24.6%　负 32.9%\n排除后 · VADER\n正 40.0%　中 26.3%　负 33.7%\n自由派\n评论峰值　11-07 (76) → 11-07 (76)\n人数峰值　11-07 (54) → 11-07 (54)\n保守派\n评论峰值　11-03 (579) → 11-03 (146)\n人数峰值　11-03 (280) → 11-01 (97)\n\n双社区合计　原始　2199 条 · 负面 32.9% · 1212 人 · 前十作者 7.4%\n\n当前　1534 条 · 负面 33.7% · 931 人 · 前十作者 7.0%\n\n评论量峰值　11-03 (584) → 11-07 (177)\n-7\n-6\n-5\n-4\n-3\n-2\n-1\n0\n1\n2\n3\n4\n5\n6\n7\n发言人数峰值　11-03 (282) → 11-07 (130)\n-7\n-6\n-5\n-4\n-3\n-2\n-1\n0\n1\n2\n3\n4\n5\n6\n7\n用词排名变化 · 评论等权 / 频率差\n1 trump\ntrump 1\n2 states\n→ 98\nanswer 2\n3 electoral\n→ 1876\npolls 3\n4 college\n→ 1318\nperson 4",
+      "brush": "已选 120 帖 · 命中 120 帖",
+      "overview": "39 帖 · 1171 条评论　自由 124 / 保守 1047　负面 31.3%",
+      "words": "9 帖 · 25 条评论　自由 16 / 保守 9　负面 48.0%",
+      "phase": "38 帖 · 675 条评论　自由 124 / 保守 551　负面 34.1%",
+      "replies": "5 帖 · 8 条评论　自由 8 / 保守 0　负面 25.0%",
+      "model": "0 帖 · 0 条评论　自由 0 / 保守 0　负面 —",
+      "errors": []
+    },
+    {
+      "case": "static-1920x1080",
+      "captures": [
+        "static-1920x1080-selection-details.png",
+        "static-1920x1080-selection.png",
+        "static-1920x1080-normalized.png",
+        "static-1920x1080-experiment.png",
+        "static-1920x1080-states.png",
+        "static-1920x1080-weights.png",
+        "static-1920x1080-brush-details.png",
+        "static-1920x1080-brush.png",
+        "static-1920x1080-empty-details.png",
+        "static-1920x1080-empty.png",
+        "static-1920x1080-overview.png",
+        "static-1920x1080-words.png",
+        "static-1920x1080-phase.png",
+        "static-1920x1080-replies.png",
+        "static-1920x1080-model.png"
+      ],
+      "layout": [
+        [
+          "selection",
+          []
+        ],
+        [
+          "normalized",
+          []
+        ],
+        [
+          "experiment",
+          []
+        ],
+        [
+          "states",
+          []
+        ],
+        [
+          "weights",
+          []
+        ],
+        [
+          "brush",
+          []
+        ],
+        [
+          "empty",
+          []
+        ],
+        [
+          "overview",
+          []
+        ],
+        [
+          "words",
+          []
+        ],
+        [
+          "phase",
+          []
+        ],
+        [
+          "replies",
+          []
+        ],
+        [
+          "model",
+          []
+        ]
+      ],
+      "metrics": "选区与窗口整体　深色为命中，浅色为当前筛选整体。帖数仅计有评论帖，社区、负面和首帖占比均以各组评论数为分母。\n帖子占比\n32.5% / 100.0%\n评论占比\n53.3% / 100.0%\n自由派占比\n10.6% / 13.4%\n篇均评论\n30.0 / 18.3\n负面 · VADER\n31.3% / 32.9%\n首位热帖占比\n44.5% / 23.7%\n保守派占比\n89.4% / 86.6%",
+      "pause": "已选 39 帖 · 命中 4 帖",
+      "experiment": "原始 · VADER\n正 42.5%　中 24.6%　负 32.9%\n排除后 · VADER\n正 40.0%　中 26.3%　负 33.7%\n自由派\n评论峰值　11-07 (76) → 11-07 (76)\n人数峰值　11-07 (54) → 11-07 (54)\n保守派\n评论峰值　11-03 (579) → 11-03 (146)\n人数峰值　11-03 (280) → 11-01 (97)\n\n双社区合计　原始　2199 条 · 负面 32.9% · 1212 人 · 前十作者 7.4%\n\n当前　1534 条 · 负面 33.7% · 931 人 · 前十作者 7.0%\n\n评论量峰值　11-03 (584) → 11-07 (177)\n-7\n-6\n-5\n-4\n-3\n-2\n-1\n0\n1\n2\n3\n4\n5\n6\n7\n发言人数峰值　11-03 (282) → 11-07 (130)\n-7\n-6\n-5\n-4\n-3\n-2\n-1\n0\n1\n2\n3\n4\n5\n6\n7\n用词排名变化 · 评论等权 / 频率差\n1 trump\ntrump 1\n2 states\n→ 98\nanswer 2\n3 electoral\n→ 1876\npolls 3\n4 college\n→ 1318\nperson 4",
+      "brush": "已选 120 帖 · 命中 120 帖",
+      "overview": "39 帖 · 1171 条评论　自由 124 / 保守 1047　负面 31.3%",
+      "words": "9 帖 · 25 条评论　自由 16 / 保守 9　负面 48.0%",
+      "phase": "38 帖 · 675 条评论　自由 124 / 保守 551　负面 34.1%",
+      "replies": "5 帖 · 8 条评论　自由 8 / 保守 0　负面 25.0%",
+      "model": "0 帖 · 0 条评论　自由 0 / 保守 0　负面 —",
+      "errors": []
+    }
+  ],
+  "dataSHA256": "d29d5f2007b4a348c5ab425a289a21927625788dad25759b8a5715cc2baaba95",
+  "counts": {
+    "threads": 366,
+    "comments": 5777,
+    "replies": 3032
+  },
+  "localLinking": "passed",
+  "localEdgeCases": [
+    "360px: six routes, malformed URL, saved-state recovery, legacy snapshot migration and peak date",
+    "390px: six routes, malformed URL, saved-state recovery, legacy snapshot migration and peak date"
+  ],
+  "staticLinking": "passed",
+  "staticEdgeCases": [
+    "360px: six routes, malformed URL, saved-state recovery, legacy snapshot migration and peak date",
+    "390px: six routes, malformed URL, saved-state recovery, legacy snapshot migration and peak date"
+  ],
+  "staticFilterParity": 14
+}

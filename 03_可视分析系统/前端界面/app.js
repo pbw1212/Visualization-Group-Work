@@ -1,10 +1,12 @@
 if (!document.documentElement.classList.contains("exploring")) {
-const BLUE = "#2f5275", RED = "#9e3834", ACCENT = "#9a1b22", INK = "#111110", MUTED = "#6e6d68";
-const SHIFT_UP = "#2d6a5f", SHIFT_DOWN = "#9a6b2f";
+const theme = getComputedStyle(document.documentElement);
+const themeColor = name => theme.getPropertyValue(`--${name}`).trim();
+const BLUE = themeColor("liberal"), RED = themeColor("conservative"), ACCENT = themeColor("accent"), INK = themeColor("ink"), MUTED = themeColor("ink-3");
+const SHIFT_UP = themeColor("shift-up"), SHIFT_DOWN = themeColor("shift-down");
 const SIDES = ["Liberal", "Conservative"];
 const SIDE_CN = { Liberal: "自由派", Conservative: "保守派" };
 const COL = { Liberal: BLUE, Conservative: RED };
-const FAINT = { Liberal: "#d4dde6", Conservative: "#e7d5d3" };
+const FAINT = { Liberal: themeColor("liberal-soft"), Conservative: themeColor("conservative-soft") };
 const SANS = '"Franklin Gothic Book", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif';
 const DEFAULT = {
   event: "election", lo: 0, hi: 0, metric: "comments", topic: -1,
@@ -23,10 +25,7 @@ const EMOTION_KEYS = ["negative", "neutral", "positive"];
 const FACET_KEYS = ["scope","flow","token", "sentiment", "direction", "author", "target", "user", "location", "domain", "threads"];
 const CLEAR_FACETS = { scope:"",flow:0, token: "", sentiment: "", direction: "", author: "", target: "", user: "", location: "", domain: "", threads: "" };
 const SCALE_LABEL = { main: "主样本 8 帖/日", nested32: "嵌套 32 帖/日", full: "全量 4,099 帖" };
-const TOPIC_COLORS = {
-  0: "#9a9891", 1: "#6b5b7b", 2: "#3c546a", 3: "#8c4a32", 4: "#9e3834",
-  5: "#4c6a6b", 6: "#2d6a5f", 7: "#7c6848", 8: "#2f5275", 9: "#9a6b2f", 10: "#545863",
-};
+const TOPIC_COLORS = Array.from({ length: 11 }, (_, id) => themeColor(`topic-${id}`));
 const TOPIC_SHORT = {
   1: "社会文化", 2: "国会弹劾", 3: "警务抗议", 4: "选举计票", 5: "对外安全",
   6: "新冠卫生", 7: "法院司法", 8: "竞选交接", 9: "经济财政", 10: "科技治理",
@@ -67,6 +66,7 @@ const linked = createTopicLink({
   selection:()=>mapBrushIds,
   filterDays:(lo,hi)=>commit({lo,hi}),
   select:(ids,apply)=>{
+    if(apply==="exclude"){commit({exclude:[...new Set([...excludedIds(),...ids])].join(","),inspect:""});return}
     if(apply){commit({threads:ids.join(","),inspect:""});return}
     mapBrushIds=ids.length?ids:null;
     if(!ids.length&&state.inspect){commit({inspect:""});return}
@@ -108,8 +108,8 @@ function readState() {
   deskPin=q.get("pin")||""
   if(SIDES.includes(q.get("scope")))s.scope=q.get("scope");
   if(/^[1-9]$/.test(q.get("flow")))s.flow=Number(q.get("flow"));
-  if (q.has("event") && meta.events[q.get("event")]) s.event = q.get("event");
-  if (q.has("metric") && METRICS[q.get("metric")]) s.metric = q.get("metric");
+  if (q.has("event") && Object.hasOwn(meta.events, q.get("event"))) s.event = q.get("event");
+  if (q.has("metric") && Object.hasOwn(METRICS, q.get("metric"))) s.metric = q.get("metric");
   if (SIDES.includes(q.get("side"))) s.side = q.get("side");
   if (["overview", "phase", "words", "replies", "model"].includes(q.get("panel"))) s.panel = q.get("panel");
   if (q.get("token") && /^[\w' -]{1,80}$/.test(q.get("token"))) s.token = q.get("token").toLowerCase();
@@ -129,7 +129,7 @@ function readState() {
     if (q.has(k) && /^-?\d+$/.test(q.get(k))) s[k] = Number(q.get(k));
   }
   if (s.lo < -7 || s.hi > 7 || s.lo > s.hi) s.lo = s.hi = 0;
-  if (s.topic !== -1 && !(s.topic in meta.topics)) s.topic = -1;
+  if (s.topic !== -1 && !Object.hasOwn(meta.topics, s.topic)) s.topic = -1;
   if (/^T-[a-f0-9]+(?:,T-[a-f0-9]+)*$/.test(q.get("exclude") || "")) s.exclude = q.get("exclude");
   if (/^T-[a-f0-9]+(?:,T-[a-f0-9]+)*$/.test(q.get("threads") || "")) s.threads = q.get("threads");
   if (/^T-[a-f0-9]+$/.test(q.get("inspect") || "")) s.inspect = q.get("inspect");
@@ -160,6 +160,9 @@ function saveURL() {
   if(mapBrushIds?.length)desk.set("picked",mapBrushIds.join(","))
   if(state.flow)desk.set("flow",state.flow)
   if(deskPin)desk.set("pin",deskPin)
+  for(const [key,value] of new URLSearchParams(location.search)) {
+    if(/^ui_[a-zA-Z]+$/.test(key) && /^\d$/.test(value)){q.set(key,value);desk.set(key,value)}
+  }
   byId("return-desk").href="?"+desk
   try {
     history.replaceState(null, "", location.pathname + (q.size ? "?" + q : ""));
@@ -191,7 +194,7 @@ function commit(change, options = {}) {
     mapBrushIds = null;
     lotoHoverId = null;
   }
-  if (change===DEFAULT || ("threads" in change && change.threads !== state.threads)) {
+  if (change===DEFAULT) {
     mapBrushIds = null;
   }
   if (["topic", "token", "compare", "side", "lo", "hi", "wmode"].some(k => k in change)) {
@@ -436,28 +439,28 @@ function drawTimeline() {
       const idx = d + 7;
       const sx = x(idx) - step * 0.42;
       const sw = step * 0.84;
-      drawHatchedRect(ctx, sx, topPad, sw, plotBottom - topPad, "#9a6b2f", 0.25);
-      outline(ctx, sx, topPad, sw, plotBottom - topPad, "#9a6b2f", [3, 2]);
+      drawHatchedRect(ctx, sx, topPad, sw, plotBottom - topPad, SHIFT_DOWN, 0.25);
+      outline(ctx, sx, topPad, sw, plotBottom - topPad, SHIFT_DOWN, [3, 2]);
       if (!ultraCompact) label(ctx, "已剔除", x(idx), topPad + 11, SHIFT_DOWN, 9.5, "center", true);
     });
   }
 
   if (hoverTimeline && !drag) {
     const hx = x(hoverTimeline.day + 7) - step * 0.45;
-    ctx.fillStyle = "rgba(17, 17, 16, 0.025)";
+    ctx.fillStyle = "rgba(35, 51, 54, 0.025)";
     ctx.fillRect(hx, topPad, step * 0.9, plotBottom - topPad);
   }
 
   if (!all && !isPhase) {
     const sx = x(lo) - step * 0.44;
     const sw = x(hi) - x(lo) + step * 0.88;
-    ctx.fillStyle = "rgba(17, 17, 16, 0.045)";
+    ctx.fillStyle = "rgba(35, 51, 54, 0.045)";
     ctx.fillRect(sx, topPad, sw, plotBottom - topPad);
     outline(ctx, sx, topPad, sw, plotBottom - topPad, "#c4c1b9", []);
   }
 
   const eventX = x(7);
-  line(ctx, eventX, topPad - (ultraCompact ? 0 : 2), eventX, plotBottom, "rgba(17, 17, 16, 0.34)", [2, 3], 1);
+  line(ctx, eventX, topPad - (ultraCompact ? 0 : 2), eventX, plotBottom, "rgba(35, 51, 54, 0.34)", [2, 3], 1);
   if (!ultraCompact) {
     ctx.save();
     ctx.translate(eventX, topPad - 3);
@@ -507,7 +510,7 @@ function drawTimeline() {
 
     const ticks = ultraCompact ? [0] : (compact ? [max, 0] : [max, max / 2, 0]);
     ticks.forEach(t => {
-      line(ctx, left, y(t), width - right, y(t), t === 0 ? "#8d8b84" : "#eceae4");
+      line(ctx, left, y(t), width - right, y(t), t === 0 ? "#8d8b84" : themeColor("rule-soft"));
       if (!ultraCompact) label(ctx, Number.isInteger(t) ? fmt(t) : t.toFixed(1), left - 7, y(t) + 3.5, MUTED, compact ? 10 : 11, "right");
     });
 
@@ -521,11 +524,11 @@ function drawTimeline() {
       const inPwin = Math.abs(dOff) <= state.pwin && dOff !== 0;
       if (n === null) {
         barHeights[row*15+i]=0;
-        label(ctx, ultraCompact ? "缺" : "无记录", x(i), baseline - 3, "#9a9891", ultraCompact ? 8.5 : 9.5, "center");
+        label(ctx, ultraCompact ? "缺" : "无记录", x(i), baseline - 3, themeColor("ink-4"), ultraCompact ? 8.5 : 9.5, "center");
         return;
       }
       if (!useSvTimeline && state.topic !== -1 && base[side][i] !== null && base[side][i] > before[side][i]) {
-        outline(ctx, bx, y(base[side][i]), barWidth, baseline - y(base[side][i]), "#dcdad3", []);
+        outline(ctx, bx, y(base[side][i]), barWidth, baseline - y(base[side][i]), themeColor("rule"), []);
       }
       if (!useSvTimeline && before[side][i] !== context[side][i]) {
         const gy = y(before[side][i]);
@@ -1211,24 +1214,24 @@ function renderLoto(previewOnly=false) {
     previewNote = "点击右侧圆点执行排除";
   }
 
-  // Render Slope Chart SVG (decoupled non-party colors: oxblood vs pine-teal)
+  // Render slope chart with a separate teal/ochre comparison palette
   const W = 540, H = 196;
   const xL = 175, xR = 365, yTop = 28, yBot = 152;
   const vals = [la, lb, ra, rb].filter(v => v !== null && v !== undefined);
   const rawMax = Math.max(10, ...vals);
   const yMax = Math.ceil(rawMax / 10) * 10;
   const yOf = v => yBot - ((v ?? 0) / yMax) * (yBot - yTop);
-  const colA = "#9e3834", colB = "#2d6a5f";
+  const colA = SHIFT_DOWN, colB = SHIFT_UP;
 
   const svg = svgEl("svg", { class: "loto-svg", viewBox: `0 0 ${W} ${H}` });
   // Subtle grid lines
   [0, yMax / 2, yMax].forEach(t => {
     const yy = yOf(t);
-    svg.append(svgEl("line", { x1: xL - 10, y1: yy, x2: xR + 10, y2: yy, stroke: t === 0 ? "#dcdad3" : "#f1efe9", "stroke-width": 1 }));
+    svg.append(svgEl("line", { x1: xL - 10, y1: yy, x2: xR + 10, y2: yy, stroke: t === 0 ? themeColor("rule") : themeColor("surface-hover"), "stroke-width": 1 }));
   });
   svg.append(
-    svgEl("line", { x1: xL, y1: yTop - 6, x2: xL, y2: yBot + 6, stroke: "#eceae4", "stroke-width": 1 }),
-    svgEl("line", { x1: xR, y1: yTop - 6, x2: xR, y2: yBot + 6, stroke: "#eceae4", "stroke-width": 1 })
+    svgEl("line", { x1: xL, y1: yTop - 6, x2: xL, y2: yBot + 6, stroke: themeColor("rule-soft"), "stroke-width": 1 }),
+    svgEl("line", { x1: xR, y1: yTop - 6, x2: xR, y2: yBot + 6, stroke: themeColor("rule-soft"), "stroke-width": 1 })
   );
 
   // Slopes
@@ -1559,7 +1562,7 @@ function renderPhase() {
     const xPre = xOf(preP), xPost = xOf(postP);
     const clr = w.pp >= 0 ? SHIFT_UP : SHIFT_DOWN;
     svg.append(
-      svgEl("rect", { x: 10, y: 15, width: 236, height: 6, fill: "#f1efe9" }),
+      svgEl("rect", { x: 10, y: 15, width: 236, height: 6, fill: themeColor("surface-hover") }),
       svgEl("line", { x1: xPre, y1: 18, x2: xPost, y2: 18, stroke: clr, "stroke-width": 2.4 }),
       svgEl("circle", { cx: xPre, cy: 18, r: 4.5, fill: "#ffffff", stroke: clr, "stroke-width": 1.8 }),
       svgEl("circle", { cx: xPost, cy: 18, r: 4.8, fill: clr }),
@@ -1717,8 +1720,8 @@ function renderEmotionDivergence() {
   svg.append(
     svgEl("text", { x: padL, y: 11, "text-anchor": "start", fill: BLUE, "font-size": 9.5, "font-weight": 600 }, "← 自由派负面更多"),
     svgEl("text", { x: padL + plotW, y: 11, "text-anchor": "end", fill: RED, "font-size": 9.5, "font-weight": 600 }, "保守派负面更多 →"),
-    svgEl("line", { x1: xOf(-maxAbs), y1: topY, x2: xOf(-maxAbs), y2: H - 14, stroke: "#eceae4", "stroke-width": 0.8 }),
-    svgEl("line", { x1: xOf(maxAbs), y1: topY, x2: xOf(maxAbs), y2: H - 14, stroke: "#eceae4", "stroke-width": 0.8 }),
+    svgEl("line", { x1: xOf(-maxAbs), y1: topY, x2: xOf(-maxAbs), y2: H - 14, stroke: themeColor("rule-soft"), "stroke-width": 0.8 }),
+    svgEl("line", { x1: xOf(maxAbs), y1: topY, x2: xOf(maxAbs), y2: H - 14, stroke: themeColor("rule-soft"), "stroke-width": 0.8 }),
     svgEl("line", { x1: zeroX, y1: topY - 2, x2: zeroX, y2: H - 12, stroke: INK, "stroke-width": 1.2 }),
     svgEl("text", { x: zeroX, y: H - 2, "text-anchor": "middle", fill: MUTED, "font-size": 9 }, "0"),
     svgEl("text", { x: padL, y: H - 2, "text-anchor": "start", fill: MUTED, "font-size": 9 }, `−${maxAbs}pp`),
@@ -1853,17 +1856,17 @@ function renderEmotionTrend() {
   if (loIdx > 0 || hiIdx < 14) {
     const sx = xAt(loIdx) - step * 0.45;
     const sw = (hiIdx - loIdx + 0.9) * step;
-    svg.append(svgEl("rect", { x: sx, y: padT, width: sw, height: plotH, fill: "rgba(17,17,16,0.045)", stroke: "#c4c1b9", "stroke-width": 0.8 }));
+    svg.append(svgEl("rect", { x: sx, y: padT, width: sw, height: plotH, fill: "rgba(35,51,54,0.045)", stroke: "#c4c1b9", "stroke-width": 0.8 }));
   }
   [0, 0.5, 1].forEach(tick => {
     const yy = yAt(tick);
     svg.append(
-      svgEl("line", { x1: padL, y1: yy, x2: W - padR, y2: yy, stroke: tick === 0 ? "#8d8b84" : "#eceae4", "stroke-width": 1 }),
+      svgEl("line", { x1: padL, y1: yy, x2: W - padR, y2: yy, stroke: tick === 0 ? "#8d8b84" : themeColor("rule-soft"), "stroke-width": 1 }),
       svgEl("text", { x: padL - 5, y: yy + 3.5, "text-anchor": "end", fill: MUTED, "font-size": 9.5 }, Math.round(tick * 100) + "%")
     );
   });
   const evX = xAt(7);
-  svg.append(svgEl("line", { x1: evX, y1: padT - 4, x2: evX, y2: padT + plotH, stroke: "rgba(17,17,16,0.34)", "stroke-dasharray": "2,3", "stroke-width": 1 }));
+  svg.append(svgEl("line", { x1: evX, y1: padT - 4, x2: evX, y2: padT + plotH, stroke: "rgba(35,51,54,0.34)", "stroke-dasharray": "2,3", "stroke-width": 1 }));
 
   SIDES.forEach(side => {
     const series = daily[side] || [];
@@ -2233,8 +2236,8 @@ function renderNetworkGraph() {
   svg.append(
     svgEl("text", { class: "net-col-title", x: lx, y: 14, "text-anchor": "end" }, leftTitle),
     svgEl("text", { class: "net-col-title", x: rx, y: 14, "text-anchor": "start" }, rightTitle),
-    svgEl("line", { x1: lx, y1: 22, x2: lx, y2: H - 12, stroke: "#eceae4", "stroke-width": 1 }),
-    svgEl("line", { x1: rx, y1: 22, x2: rx, y2: H - 12, stroke: "#eceae4", "stroke-width": 1 })
+    svgEl("line", { x1: lx, y1: 22, x2: lx, y2: H - 12, stroke: themeColor("rule-soft"), "stroke-width": 1 }),
+    svgEl("line", { x1: rx, y1: 22, x2: rx, y2: H - 12, stroke: themeColor("rule-soft"), "stroke-width": 1 })
   );
 
   const maxN = Math.max(1, ...edgesToDraw.map(e => e.n));
@@ -2258,7 +2261,7 @@ function renderNetworkGraph() {
       const my = (p1.y + p2.y) / 2;
       const pillW = Math.max(24, e.edgeText.length * 7.5 + 8);
       svg.append(
-        svgEl("rect", { x: midX - pillW / 2, y: my - 8.5, width: pillW, height: 17, fill: "#ffffff", stroke: isAct ? ACCENT : "#dcdad3", "stroke-width": 1 }),
+        svgEl("rect", { x: midX - pillW / 2, y: my - 8.5, width: pillW, height: 17, fill: "#ffffff", stroke: isAct ? ACCENT : themeColor("rule"), "stroke-width": 1 }),
         svgEl("text", { class: "net-edge-label", x: midX, y: my + 3.5, "text-anchor": "middle" }, e.edgeText)
       );
     }
@@ -2420,16 +2423,16 @@ function renderStanceDist() {
   const zeroRatio = users.length ? nZero / users.length : 0;
   const zeroBarH = Math.max(nZero ? 4 : 0, zeroRatio * (pH - 22));
   svg.append(
-    svgEl("rect", { x: zeroX, y: pT, width: zeroW, height: pB - pT, fill: "#f7f6f3", stroke: "#e5e3dd", "stroke-width": 0.8 }),
+    svgEl("rect", { x: zeroX, y: pT, width: zeroW, height: pB - pT, fill: themeColor("surface"), stroke: themeColor("neu"), "stroke-width": 0.8 }),
     svgEl("rect", { x: zeroX + 12, y: pB - zeroBarH, width: zeroW - 24, height: zeroBarH, fill: "#b4b1a9" }),
     svgEl("text", { x: zeroX + zeroW / 2, y: Math.max(pT + 14, pB - zeroBarH - 6), "text-anchor": "middle", fill: INK, "font-size": 10.5, "font-weight": 700 }, String(nZero)),
     svgEl("text", { x: zeroX + zeroW / 2, y: pB + 14, "text-anchor": "middle", fill: MUTED, "font-size": 9.5 }, "无记录"),
     svgEl("text", { x: zeroX + zeroW / 2, y: pB + 26, "text-anchor": "middle", fill: MUTED, "font-size": 9 }, "(0 条)"),
-    svgEl("line", { x1: 76, y1: pT, x2: 76, y2: pB + 2, stroke: "#dcdad3", "stroke-width": 1 })
+    svgEl("line", { x1: 76, y1: pT, x2: 76, y2: pB + 2, stroke: themeColor("rule"), "stroke-width": 1 })
   );
 
   svg.append(
-    svgEl("rect", { x: pL, y: yMin, width: pW, height: pB - yMin, fill: "rgba(17,17,16,0.036)" }),
+    svgEl("rect", { x: pL, y: yMin, width: pW, height: pB - yMin, fill: "rgba(35,51,54,0.036)" }),
     svgEl("rect", { x: xLo, y: pT, width: xHi - xLo, height: yMin - pT, fill: "rgba(154,107,47,0.075)" }),
     svgEl("text", { x: (xLo + xHi) / 2, y: pT + 12, "text-anchor": "middle", fill: SHIFT_DOWN, "font-size": 9.5, "font-weight": 600 }, "混合剔除区"),
     svgEl("rect", { x: (pL + pR) / 2 - 48, y: pB - 14, width: 96, height: 12, fill: "rgba(255,255,255,0.88)" }),
@@ -2442,7 +2445,7 @@ function renderStanceDist() {
     svg.append(
       svgEl("line", {
         x1: pL, y1: yy, x2: pR, y2: yy,
-        stroke: isMin ? "#6e6d68" : "#eceae4",
+        stroke: isMin ? MUTED : themeColor("rule-soft"),
         "stroke-dasharray": isMin ? "3,2" : "", "stroke-width": isMin ? 1.1 : 0.8
       }),
       svgEl("text", { x: pL - 5, y: yy + 3.2, "text-anchor": "end", fill: isMin ? INK : MUTED, "font-size": 9, "font-weight": isMin ? 700 : 400 }, fmt(tick))
@@ -2625,11 +2628,11 @@ function renderTopicMap() {
   const yOf = ny => padY + ((1 - ny) / 2) * plotH;
   const svg = svgEl("svg", { class: "topic-map-svg", viewBox: `0 0 ${W} ${H}` });
   svg.append(
-    svgEl("line", { x1: padX - 18, y1: H / 2, x2: W - padX + 18, y2: H / 2, stroke: "#eceae4", "stroke-width": 0.8 }),
-    svgEl("line", { x1: W / 2, y1: padY - 12, x2: W / 2, y2: H - padY + 12, stroke: "#eceae4", "stroke-width": 0.8 })
+    svgEl("line", { x1: padX - 18, y1: H / 2, x2: W - padX + 18, y2: H / 2, stroke: themeColor("rule-soft"), "stroke-width": 0.8 }),
+    svgEl("line", { x1: W / 2, y1: padY - 12, x2: W / 2, y2: H - padY + 12, stroke: themeColor("rule-soft"), "stroke-width": 0.8 })
   );
   const bg = svgEl("rect", { x: 0, y: 0, width: W, height: H, fill: "transparent", cursor: "crosshair" });
-  const brushRect = svgEl("rect", { fill: "rgba(17,17,16,0.06)", stroke: INK, "stroke-dasharray": "4,3", "stroke-width": 1, hidden: "true", "pointer-events": "none" });
+  const brushRect = svgEl("rect", { fill: "rgba(35,51,54,0.06)", stroke: INK, "stroke-dasharray": "4,3", "stroke-width": 1, hidden: "true", "pointer-events": "none" });
   svg.append(bg);
 
   const pts = space.points;
@@ -2643,7 +2646,7 @@ function renderTopicMap() {
     if (isHit) activeCount++;
     const inBrush = !brushSet || brushSet.has(p.id);
     const isSel = state.inspect === p.id;
-    const fill = isHit ? (topicColorMode === "topic" ? (TOPIC_COLORS[p.topic] || "#6e6d68") : (COL[p.side] || INK)) : "#d4d2cb";
+    const fill = isHit ? (topicColorMode === "topic" ? (TOPIC_COLORS[p.topic] || MUTED) : (COL[p.side] || INK)) : "#d4d2cb";
     const r = isHit ? (3.2 + Math.min(10.5, Math.sqrt(Math.max(1, p.period_comments)) * 0.7)) : 2.3;
     const opacity = isSel ? 1 : (isHit ? (inBrush ? 0.82 : 0.18) : 0.36);
 
@@ -2660,6 +2663,26 @@ function renderTopicMap() {
     ));
     dot.addEventListener("pointerleave", hideTip);
     dot.dataset.postId=p.id;
+    dot.setAttribute("role","button");
+    dot.setAttribute("aria-label",p.title+" · "+p.period_comments+" 条评论");
+    dot.setAttribute("tabindex",isHit && activeCount===1 ? "0":"-1");
+    if(isHit)dot.dataset.hittable="1";
+    dot.onfocus=()=>{
+      const {left,top}=dot.getBoundingClientRect();
+      tooltip({clientX:left,clientY:top},p.title+"\n"+p.period_comments+" 条 · 方向键切换帖子，回车查看");
+    };
+    dot.onblur=hideTip;
+    dot.onkeydown=ev=>{
+      if(ev.key==="Enter"||ev.key===" "){
+        ev.preventDefault();dot.dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:ev.shiftKey}));return;
+      }
+      const step={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[ev.key];
+      if(!step)return;
+      ev.preventDefault();ev.stopPropagation();
+      const dots=[...svg.querySelectorAll("[data-hittable]")];
+      const next=dots[(dots.indexOf(dot)+step+dots.length)%dots.length];
+      if(next){dot.setAttribute("tabindex","-1");next.setAttribute("tabindex","0");next.focus()}
+    };
     dot.onclick = ev => { ev.stopPropagation(); hideTip(); commit({ inspect: state.inspect === p.id ? "" : p.id, side: p.side }); };
     svg.append(dot);
   });
@@ -2814,7 +2837,7 @@ function renderTopicWeights() {
     const track = element("span", "weight-track");
     const fill = element("span", "weight-fill");
     fill.style.width = Math.max(2, item.weight * 100) + "%";
-    fill.style.background = topicColorMode === "topic" ? (TOPIC_COLORS[activeTid] || "#3d3c39") : "#3d3c39";
+    fill.style.background = topicColorMode === "topic" ? (TOPIC_COLORS[activeTid] || themeColor("ink-2")) : themeColor("ink-2");
     track.append(fill);
     b.append(element("span", "weight-word", item.word), track, element("span", "weight-val", item.weight.toFixed(2)));
     b.dataset.keyword=item.word;
@@ -3224,7 +3247,7 @@ function renderSamplingStabilityChart() {
     ticks.forEach(tk => {
       const yy = yAt(tk, yMax);
       svg.append(
-        svgEl("line", { x1: padL, y1: yy, x2: padL + plotW, y2: yy, stroke: tk === 0 ? "#8d8b84" : "#eceae4", "stroke-width": 1 }),
+        svgEl("line", { x1: padL, y1: yy, x2: padL + plotW, y2: yy, stroke: tk === 0 ? "#8d8b84" : themeColor("rule-soft"), "stroke-width": 1 }),
         svgEl("text", { x: padL - 7, y: yy + 3.5, "text-anchor": "end", fill: MUTED, "font-size": 10 }, tk + unitTxt)
       );
     });
@@ -3289,14 +3312,14 @@ function renderSamplingStabilityChart() {
     [85, 90, 95, 100].forEach(tk => {
       const yy = yZ(tk);
       svg.append(
-        svgEl("line", { x1: padL, y1: yy, x2: padL + plotW, y2: yy, stroke: tk === 85 ? "#8d8b84" : "#eceae4", "stroke-width": 1 }),
+        svgEl("line", { x1: padL, y1: yy, x2: padL + plotW, y2: yy, stroke: tk === 85 ? "#8d8b84" : themeColor("rule-soft"), "stroke-width": 1 }),
         svgEl("text", { x: padL - 7, y: yy + 3.5, "text-anchor": "end", fill: MUTED, "font-size": 10 }, tk + "%")
       );
     });
     rows.forEach((r, i) => svg.append(svgEl("text", { x: xAt(i), y: H - 10, "text-anchor": "middle", fill: INK, "font-size": 11, "font-weight": r.k === 8 ? 700 : 400 }, `每日 ${r.k} 帖`)));
     const specs = [
       ["comment", "评论等权", RED, ""],
-      ["author", "作者等权", "#9a6b2f", "4,2"],
+      ["author", "作者等权", SHIFT_DOWN, "4,2"],
       ["thread", "帖子等权", SHIFT_UP, ""],
     ];
     specs.forEach(([m, lbl, col, dash], sIdx) => {

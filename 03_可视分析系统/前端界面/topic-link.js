@@ -46,6 +46,11 @@ function createTopicLink({
     const s = stateOf();
     return selection()?.length ? selection() : s.inspect ? [s.inspect] : [];
   }
+  const exclude = document.createElement("button");
+  exclude.textContent = "排除选区";
+  exclude.id = "link-exclude";
+  only.after(exclude);
+  exclude.onclick = () => select(activeSelection(), "exclude");
   only.onclick = () => select(activeSelection(), true);
   clear.onclick = () => select([], false);
   function render(batch, label, matched) {
@@ -82,7 +87,12 @@ function createTopicLink({
     title.textContent =
       (picks.length ? `已选 ${picks.length} 帖 · ` : "") + label;
     summary.textContent = `${ids.size} 帖 · ${batch.length} 条评论　自由 ${liberal} / 保守 ${batch.length - liberal}　负面 ${batch.length ? ((negative * 100) / batch.length).toFixed(1) + "%" : "—"}`;
-    only.disabled = clear.disabled = !picks.length;
+    only.hidden = exclude.hidden = clear.hidden = !picks.length;
+    document.body.dataset.linkMode = focus
+      ? "preview"
+      : picks.length
+        ? "locked"
+        : "idle";
     clear.title = "清除临时选区，保留已应用的筛选";
     only.title = "用选中帖子限定分析范围";
     if (!picks.length && !matched) title.textContent += "　·　Shift 点击多选";
@@ -236,6 +246,12 @@ function createTopicLink({
   }
   const selector =
     ".page :is([data-post-id],[data-issue],[data-keyword],[data-source-name],[data-mood],[data-uid],[data-dir],[data-relation],[data-offset])";
+  document.addEventListener("focusin", (e) => {
+    if (e.target.matches(".map-dot")) hover(e.target);
+  });
+  document.addEventListener("focusout", (e) => {
+    if (e.target.matches(".map-dot")) hover(null);
+  });
   document.addEventListener("pointerover", (e) => {
     const el = e.target.closest(selector);
     if (el && !el.contains(e.relatedTarget)) hover(el);
