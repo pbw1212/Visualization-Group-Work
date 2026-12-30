@@ -1,0 +1,189 @@
+{
+  "date": "2026-12-30",
+  "baseline": "927be1c",
+  "browser": "Microsoft Edge 159.0.4402.78",
+  "dataSHA256": "d29d5f2007b4a348c5ab425a289a21927625788dad25759b8a5715cc2baaba95",
+  "counts": {
+    "threads": 366,
+    "comments": 5777,
+    "replies": 3032
+  },
+  "codeSHA256": {
+    "app.js": "d31ae3654fdc2e7213b18de3dbf695472d61602e8328e71fdd44edf751723241",
+    "explore.css": "16abd65fc8c9d1bff3d1149e80626ffd9053492c6949e4c16df5fa773e8c658f",
+    "explore.js": "49782cef28d116992e7722c8a228d4b6ad390cfb6fd1c17ddea8804bb0b5fa4c",
+    "index.html": "9ccc3262ad3739c441b1cd17dbe1b56a86dba1283ce825775193dba5f5500f50",
+    "linking.js": "8225a3cd18a33cb9e2b9762f4bccd79b37cdddf32c90ba291ce0fd2d76304736",
+    "static-engine.js": "04b99cf54dcb04baed22547ef8eb0d594009ebef6335a89fc6bda4b2dbb9df34",
+    "style.css": "b3c82caca4975739ac461fb8c1234ec8719ce83aeefa76c73e64825951efb265",
+    "topic-link.js": "1c78f0b3e7f15459c6bbddca196bcaaf655980c22f037803b14d8ed56f91f071"
+  },
+  "apiCases": 289,
+  "invalidParameters": 11,
+  "staticFilterParity": 14,
+  "interaction": [
+    {
+      "case": "local-1366x768",
+      "brush": "已选 120 帖 · 命中 120 帖",
+      "pause": "已选 39 帖 · 命中 4 帖",
+      "errors": [],
+      "layoutChecks": 12,
+      "layoutIssues": 0,
+      "screenshots": 15
+    },
+    {
+      "case": "local-1440x900",
+      "brush": "已选 120 帖 · 命中 120 帖",
+      "pause": "已选 39 帖 · 命中 4 帖",
+      "errors": [],
+      "layoutChecks": 12,
+      "layoutIssues": 0,
+      "screenshots": 15
+    },
+    {
+      "case": "local-1920x1080",
+      "brush": "已选 120 帖 · 命中 120 帖",
+      "pause": "已选 39 帖 · 命中 4 帖",
+      "errors": [],
+      "layoutChecks": 12,
+      "layoutIssues": 0,
+      "screenshots": 15
+    },
+    {
+      "case": "static-1366x768",
+      "brush": "已选 120 帖 · 命中 120 帖",
+      "pause": "已选 39 帖 · 命中 4 帖",
+      "errors": [],
+      "layoutChecks": 12,
+      "layoutIssues": 0,
+      "screenshots": 15
+    },
+    {
+      "case": "static-1440x900",
+      "brush": "已选 120 帖 · 命中 120 帖",
+      "pause": "已选 39 帖 · 命中 4 帖",
+      "errors": [],
+      "layoutChecks": 12,
+      "layoutIssues": 0,
+      "screenshots": 15
+    },
+    {
+      "case": "static-1920x1080",
+      "brush": "已选 120 帖 · 命中 120 帖",
+      "pause": "已选 39 帖 · 命中 4 帖",
+      "errors": [],
+      "layoutChecks": 12,
+      "layoutIssues": 0,
+      "screenshots": 15
+    }
+  ],
+  "localLinking": "passed",
+  "localEdgeCases": [
+    "320px: six routes, malformed URL, saved-state recovery, legacy snapshot migration, peak date and 15 single-day labels",
+    "360px: six routes, malformed URL, saved-state recovery, legacy snapshot migration, peak date and 15 single-day labels",
+    "390px: six routes, malformed URL, saved-state recovery, legacy snapshot migration, peak date and 15 single-day labels"
+  ],
+  "localInterruptions": {
+    "maxCursorDriftPx": 0,
+    "dataRequests": 1,
+    "resetRetry": "passed"
+  },
+  "staticLinking": "passed",
+  "staticEdgeCases": [
+    "320px: six routes, malformed URL, saved-state recovery, legacy snapshot migration, peak date and 15 single-day labels",
+    "360px: six routes, malformed URL, saved-state recovery, legacy snapshot migration, peak date and 15 single-day labels",
+    "390px: six routes, malformed URL, saved-state recovery, legacy snapshot migration, peak date and 15 single-day labels"
+  ],
+  "staticInterruptions": {
+    "maxCursorDriftPx": 0,
+    "dataRequests": 1,
+    "resetRetry": "static"
+  },
+  "motion": {
+    "method": "1440×900，独立无头 Edge。两次事件分别模拟连续拖动时间条、逐日悬停、平移散点图。每项取 46 个连续 requestAnimationFrame 回调间隔，按升序取第 24、44、46 项及超过 33.4 ms 的次数。单轮测量，受系统负载影响。",
+    "before": {
+      "election": {
+        "scrub": {
+          "upperMedianMs": 14.1,
+          "p95Ms": 19.4,
+          "maxMs": 24.1,
+          "over33ms": 0
+        },
+        "hover": {
+          "upperMedianMs": 11.1,
+          "p95Ms": 22,
+          "maxMs": 31.6,
+          "over33ms": 0
+        },
+        "pan": {
+          "upperMedianMs": 10,
+          "p95Ms": 13.6,
+          "maxMs": 14.7,
+          "over33ms": 0
+        }
+      },
+      "capitol": {
+        "scrub": {
+          "upperMedianMs": 19.9,
+          "p95Ms": 27.6,
+          "maxMs": 29.1,
+          "over33ms": 0
+        },
+        "hover": {
+          "upperMedianMs": 17,
+          "p95Ms": 25.4,
+          "maxMs": 29.2,
+          "over33ms": 0
+        },
+        "pan": {
+          "upperMedianMs": 10,
+          "p95Ms": 21.3,
+          "maxMs": 29,
+          "over33ms": 0
+        }
+      }
+    },
+    "after": {
+      "election": {
+        "scrub": {
+          "upperMedianMs": 11.5,
+          "p95Ms": 18.1,
+          "maxMs": 18.7,
+          "over33ms": 0
+        },
+        "hover": {
+          "upperMedianMs": 11.3,
+          "p95Ms": 16.9,
+          "maxMs": 35.7,
+          "over33ms": 1
+        },
+        "pan": {
+          "upperMedianMs": 8.5,
+          "p95Ms": 13.3,
+          "maxMs": 15,
+          "over33ms": 0
+        }
+      },
+      "capitol": {
+        "scrub": {
+          "upperMedianMs": 16.5,
+          "p95Ms": 20.8,
+          "maxMs": 21.5,
+          "over33ms": 0
+        },
+        "hover": {
+          "upperMedianMs": 15.3,
+          "p95Ms": 30.9,
+          "maxMs": 40,
+          "over33ms": 1
+        },
+        "pan": {
+          "upperMedianMs": 8.5,
+          "p95Ms": 24.5,
+          "maxMs": 27.7,
+          "over33ms": 0
+        }
+      }
+    }
+  }
+}

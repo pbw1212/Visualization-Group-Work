@@ -1466,15 +1466,23 @@
     return { ok: true, value: num };
   }
 
-  let datasetPromise = null;
+  let datasetPromise = null, rawPromise = null;
+  // The linked strip and the statistical engine consume the same snapshot.
+  function loadRaw() {
+    return rawPromise ??= fetch(DATA_URL).then(res => {
+      if (!res.ok) throw new Error("Failed to load data.json (" + res.status + ")");
+      return res.json();
+    }).catch(error => {
+      rawPromise = null;
+      throw error;
+    });
+  }
   const viewCache = new Map();
   const MAX_CACHE = 256;
 
   async function loadData() {
     if (!datasetPromise) {
-      datasetPromise = fetch(DATA_URL).then(async res => {
-        if (!res.ok) throw new Error("Failed to load data.json (" + res.status + ")");
-        const raw = await res.json();
+      datasetPromise = loadRaw().then(raw => {
         const topicTerms = new Map();
         const topicIds = [];
         for (const [k, words] of Object.entries(raw.topic_terms)) {
@@ -1593,6 +1601,9 @@
           repliesByEvent,
           phaseRobustness: computePhaseRobustness(sharesByEvent),
         };
+      }).catch(error => {
+        datasetPromise = null;
+        throw error;
       });
     }
     return datasetPromise;
@@ -2117,6 +2128,7 @@
   }
 
   window.STATIC_API = {
+    loadRaw,
     async get(path, options = {}) {
       if (options.signal && options.signal.aborted) {
         throw new DOMException("Aborted", "AbortError");

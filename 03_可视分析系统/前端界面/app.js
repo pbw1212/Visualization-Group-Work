@@ -47,7 +47,7 @@ const cmpStr = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 let meta, data, state = { ...DEFAULT }, undoStack = [], request, serial = 0, loading = false;
 let drag = null, detailPost = null, keyAnchor = null, keyCursor = null;
-let hoverTimeline = null, activePairIdx = 0;
+let hoverTimeline = null, activePairIdx = 0, loadFailed = false;
 let topicColorMode = "side", mapBrushIds = null, mapDrag = null;
 let lotoHoverId = null, lotoSort = "count", stabMetric = "top_share";
 const activeScaleView = () => (state.scale !== "main" ? (meta?.sampling_sensitivity?.scale_views?.[state.scale]?.[state.event] || null) : null);
@@ -184,6 +184,7 @@ function commit(change, options = {}) {
     next.compare = "";
   }
   if (JSON.stringify(next) === JSON.stringify(state)) {
+    if (loadFailed) return refresh();
     if(change===DEFAULT){mapBrushIds=null;saveURL();render()}
     return;
   }
@@ -204,7 +205,7 @@ function commit(change, options = {}) {
     activePairIdx = 0;
   }
   const serverKeys = Object.keys(state).filter(k => !CLIENT_ONLY_KEYS.includes(k));
-  const needsFetch = !data || serverKeys.some(k => next[k] !== state[k]);
+  const needsFetch = loadFailed || !data || serverKeys.some(k => next[k] !== state[k]);
   if(next.panel!==state.panel)history.pushState(null,"",location.href)
   state = next;
   if (needsFetch) {
@@ -238,6 +239,7 @@ async function refresh() {
     const result = await response.json();
     if (reqToken !== serial) return;
     data = result;
+    loadFailed = false;
     state = { ...result.state, same: state.same, panel: state.panel, sym: state.sym, mode: state.mode, scale: state.scale };
     loading = false;
     byId("copy-link").disabled = false;
@@ -246,7 +248,8 @@ async function refresh() {
   } catch (error) {
     if (error.name === "AbortError" || reqToken !== serial) return;
     loading = false;
-    byId("copy-link").disabled = false;
+    loadFailed = true;
+    byId("copy-link").disabled = true;
     byId("status").textContent = "数据加载失败，请重置重试";
     byId("reset").disabled = false;
     console.error(error);
@@ -336,13 +339,15 @@ function appendFormattedText(container, rawText, highlightWord = "") {
 /* ─── EDITORIAL CANVAS TIMELINE ─── */
 function canvasContext(canvas) {
   const rect = canvas.getBoundingClientRect();
-  const width = Math.max(300, rect.width);
+  const width = rect.width;
   const height = Math.max(72, rect.height);
   const ratio = window.devicePixelRatio || 1;
-  canvas.width = Math.round(width * ratio);
-  canvas.height = Math.round(height * ratio);
+  const w = Math.round(width * ratio), h = Math.round(height * ratio);
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
   const ctx = canvas.getContext("2d");
-  ctx.scale(ratio, ratio);
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
   return { ctx, width, height };
 }
 function label(ctx, val, x, y, color = MUTED, size = 12, align = "left", bold = false) {
@@ -405,7 +410,7 @@ function drawHatchedRect(ctx, x, y, w, h, strokeColor, alpha = 0.24) {
 }
 
 // Rebase interrupted transitions on the last heights actually drawn.
-let barHeights=[],barFrom=[],barKey="",barStart=0,barFrame;
+let barHeights=[],barFrom=[],barKey="",barStart=0,barFrame,barHeight;
 function drawTimeline() {
   if (!data) return;
   const canvas = byId("timeline-chart");
@@ -477,6 +482,11 @@ function drawTimeline() {
   const curSeries = useSvTimeline ? (state.metric === "authors" ? sv.daily_authors : sv.daily_comments) : current;
   const maxBaseForScale = useSvTimeline ? curSeries : base;
   const common = axisMax(SIDES.flatMap(c => maxBaseForScale[c]));
+  if (height !== barHeight) {
+    barHeight = height;
+    barFrom = [];
+    barHeights = [];
+  }
   const key=JSON.stringify([state.event,state.same,state.metric,state.scale,curSeries,maxBaseForScale]);
   if(key!==barKey){
     barFrom=barHeights.slice();
@@ -524,7 +534,7 @@ function drawTimeline() {
       const inPwin = Math.abs(dOff) <= state.pwin && dOff !== 0;
       if (n === null) {
         barHeights[row*15+i]=0;
-        label(ctx, ultraCompact ? "缺" : "无记录", x(i), baseline - 3, themeColor("ink-4"), ultraCompact ? 8.5 : 9.5, "center");
+        label(ctx, ultraCompact || step < 32 ? "缺" : "无记录", x(i), baseline - 3, themeColor("ink-4"), ultraCompact ? 8.5 : 9.5, "center");
         return;
       }
       if (!useSvTimeline && state.topic !== -1 && base[side][i] !== null && base[side][i] > before[side][i]) {
@@ -603,8 +613,10 @@ function drawTimeline() {
   });
 
   data.dates.forEach((iso, i) => {
+    if (step < 34 && ![0, 7, 14].includes(i) &&
+        !(step >= 18 && [2, 4, 10, 12].includes(i))) return;
     const [, m, d] = iso.split("-").map(Number);
-    const showMonth = i === 0 || i === 7 || i === 14 || d === 1;
+    const showMonth = i === 0 || i === 7 || i === 14 || (d === 1 && step >= 34);
     const emphasized = i === 7 || (!all && !isPhase && i >= lo && i <= hi);
     label(ctx, showMonth ? m + "/" + d : String(d), x(i), height - (ultraCompact ? 2.5 : (compact ? 6 : 9)), emphasized ? INK : MUTED, ultraCompact ? 9 : (compact ? 10.5 : 11.5), "center", emphasized);
   });
@@ -2608,6 +2620,7 @@ function renderModelPanel() {
 }
 
 function renderTopicMap() {
+  mapDrag = null;
   const host = byId("topic-map");
   const space = data.topic_space;
   const brushBox = byId("topic-brush-summary");
@@ -2722,16 +2735,16 @@ function renderTopicMap() {
     return { x: ((ev.clientX - rect.left) / rect.width) * W, y: ((ev.clientY - rect.top) / rect.height) * H };
   };
   bg.addEventListener("pointerdown", ev => {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || mapDrag || loading) return;
     const pt = svgPoint(ev);
-    mapDrag = { x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y };
+    mapDrag = { x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y, pointerId: ev.pointerId, brushRect };
     bg.setPointerCapture(ev.pointerId);
     brushRect.removeAttribute("hidden");
     brushRect.setAttribute("x", String(pt.x)); brushRect.setAttribute("y", String(pt.y));
     brushRect.setAttribute("width", "0"); brushRect.setAttribute("height", "0");
   });
   bg.addEventListener("pointermove", ev => {
-    if (!mapDrag) return;
+    if (mapDrag?.pointerId !== ev.pointerId) return;
     const pt = svgPoint(ev);
     mapDrag.x1 = Math.max(0, Math.min(W, pt.x)); mapDrag.y1 = Math.max(0, Math.min(H, pt.y));
     brushRect.setAttribute("x", String(Math.min(mapDrag.x0, mapDrag.x1)));
@@ -2741,14 +2754,26 @@ function renderTopicMap() {
     const ids=pts.filter(p=>p.active&&!p.excluded&&(xOf(p.x)-mapDrag.x0)*(xOf(p.x)-mapDrag.x1)<=0&&(yOf(p.y)-mapDrag.y0)*(yOf(p.y)-mapDrag.y1)<=0).map(p=>p.id);
     linked.brush(ids);
   });
-  bg.addEventListener("pointercancel",()=>{mapDrag=null;brushRect.setAttribute("hidden","true");linked.restore()});
+  bg.addEventListener("pointercancel",ev=>{
+    if (mapDrag?.pointerId !== ev.pointerId) return;
+    mapDrag = null;
+    brushRect.setAttribute("hidden","true");
+    linked.restore();
+  });
   bg.addEventListener("pointerup", ev => {
-    if (!mapDrag) return;
+    if (mapDrag?.pointerId !== ev.pointerId) return;
+    const pt = svgPoint(ev);
+    mapDrag.x1 = pt.x;
+    mapDrag.y1 = pt.y;
     const bx0 = Math.min(mapDrag.x0, mapDrag.x1), bx1 = Math.max(mapDrag.x0, mapDrag.x1);
     const by0 = Math.min(mapDrag.y0, mapDrag.y1), by1 = Math.max(mapDrag.y0, mapDrag.y1);
     mapDrag = null;
     brushRect.setAttribute("hidden", "true");
-    if (bx1 - bx0 < 8 && by1 - by0 < 8) { if (mapBrushIds) { mapBrushIds = null; renderTopicMap();linked.refresh(); } return; }
+    if (bx1 - bx0 < 8 && by1 - by0 < 8) {
+      if (mapBrushIds) { mapBrushIds = null; renderTopicMap(); linked.refresh(); }
+      else linked.restore();
+      return;
+    }
     const hits = pts.filter(p => {
       const px = xOf(p.x), py = yOf(p.y);
       return p.active && !p.excluded && px >= bx0 && px <= bx1 && py >= by0 && py <= by1;
@@ -3794,18 +3819,19 @@ function timelineHit(e) {
   return { day, side };
 }
 timeline.addEventListener("pointerdown", e => {
-  if (!data || e.button !== 0 || loading) return;
+  if (!data || e.button !== 0 || loading || drag) return;
   const hit = timelineHit(e);
-  drag = { start: hit.day, end: hit.day, side: hit.side };
+  drag = { start: hit.day, end: hit.day, side: hit.side, pointerId: e.pointerId };
   timeline.setPointerCapture(e.pointerId);
   hideTip();
   drawTimeline();
 });
 timeline.addEventListener("pointermove", e => {
-  if (!data) return;
+  if (!data || loading || (drag && drag.pointerId !== e.pointerId)) return;
   const hit = timelineHit(e);
   hoverTimeline = hit;
   if (drag) {
+    if (drag.end === hit.day) return;
     drag.end=hit.day;drawTimeline();
     linked.range(Math.min(drag.start,hit.day),Math.max(drag.start,hit.day),drag.side);return;
   }
@@ -3816,7 +3842,7 @@ timeline.addEventListener("pointermove", e => {
   const cur = useSv ? (state.metric === "authors" ? sv.daily_authors[hit.side][hit.day + 7] : sv.daily_comments[hit.side][hit.day + 7]) : data.timeline.current[hit.side][hit.day + 7];
   const bef = data.timeline.before[hit.side][hit.day + 7];
   const baseVal = data.timeline.base[hit.side][hit.day + 7];
-  const unit = state.metric === "authors" ? " 人" : " 条";
+  const unit = state.metric === "authors" ? " 人" : state.metric === "shares" ? " 篇" : " 条";
   let msg = dayLabel(data.dates[hit.day + 7]) + " · " + sideFull(hit.side) + "\n";
   if (cur === null) msg += "原新闻库该日无记录";
   else {
@@ -3826,17 +3852,25 @@ timeline.addEventListener("pointermove", e => {
   }
   tooltip(e, msg);
 });
-timeline.addEventListener("pointerup", () => {
-  if (!drag) return;
+timeline.addEventListener("pointerup", e => {
+  if (drag?.pointerId !== e.pointerId) return;
   const ended = drag;
+  ended.end = timelineHit(e).day;
   drag = null;
   hideTip();
+  linked.restore();
   const next = { lo: Math.min(ended.start, ended.end), hi: Math.max(ended.start, ended.end), side: ended.side, inspect: "" };
 
   commit(next);
   drawTimeline();
 });
-timeline.addEventListener("pointercancel", () => { drag = null; drawTimeline(); });
+timeline.addEventListener("pointercancel", e => {
+  if (drag?.pointerId !== e.pointerId) return;
+  drag = hoverTimeline = null;
+  hideTip();
+  linked.restore();
+  drawTimeline();
+});
 timeline.addEventListener("pointerleave", () => { hoverTimeline = null; hideTip(); drawTimeline();linked.restore(); });
 timeline.addEventListener("keydown", e => {
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
@@ -3898,7 +3932,7 @@ byId("undo").onclick = () => {
   const {_selection,_pair,...prev} = undoStack.pop();
   mapBrushIds=_selection||null;activePairIdx=_pair||0;
   const serverKeys = Object.keys(state).filter(k => !CLIENT_ONLY_KEYS.includes(k));
-  const needsFetch = serverKeys.some(k => prev[k] !== state[k]);
+  const needsFetch = loadFailed || !data || serverKeys.some(k => prev[k] !== state[k]);
   state = prev;
   if (needsFetch || loading) {saveURL();refresh();}
   else { saveURL(); render(); }
@@ -3952,6 +3986,13 @@ byId("drawer-backdrop").onclick = closeDrawer;
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   if (!byId("drawer").hidden) closeDrawer();
+  else if (drag || mapDrag) {
+    if (mapDrag) mapDrag.brushRect.setAttribute("hidden", "true");
+    drag = mapDrag = hoverTimeline = null;
+    hideTip();
+    linked.restore();
+    drawTimeline();
+  }
   else if (mapBrushIds || state.inspect) byId("link-clear").click();
 });
 window.addEventListener("resize", drawTimeline);
@@ -3960,7 +4001,7 @@ window.addEventListener("popstate",()=>{
   const next=readState();
   const changed=Object.keys(DEFAULT).some(k=>!CLIENT_ONLY_KEYS.includes(k)&&state[k]!==next[k]);
   state=next;
-  if(changed||loading||!data)refresh();
+  if(changed||loading||loadFailed||!data)refresh();
   else render();
 });
 

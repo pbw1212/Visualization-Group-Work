@@ -628,9 +628,6 @@ html:not(.exploring) #desk,
   #desk nav {
     font-size: 14px;
   }
-  #desk #time [data-day]:nth-of-type(even) text {
-    opacity: 0;
-  }
 }
 #linked-strip {
   display: grid;
@@ -823,9 +820,11 @@ html:not(.exploring) #desk,
   display: block;
   margin: 0 0 1px;
 }
-#desk #cursor {
-  transition: x 0.3s var(--ease);
+#desk #cursors rect {
+  transition: x 0.35s var(--ease);
+  pointer-events: none;
 }
+#desk #cursors rect:not(#cursor) { visibility: hidden; }
 #desk #bench {
   padding: 10px 0;
   margin-bottom: 8px;
@@ -967,6 +966,9 @@ body[data-link-mode="preview"] .page .co-hit:not(svg *) {
 #desk #time #guide {
   pointer-events: none;
 }
+#desk #time, #desk #flow svg {
+  touch-action: pan-y pinch-zoom;
+}
 #desk .cases #options {
   margin: 0;
   padding: 0;
@@ -1023,6 +1025,13 @@ body[data-link-mode="preview"] .page .co-hit:not(svg *) {
 }
 
 @media (max-width: 600px) {
+  #desk nav { display: grid; width: 100%; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  #desk nav > * { text-align: center; padding-block: 4px; }
+  #desk #timeKey { min-height: 3lh; text-wrap: pretty; }
+  #desk #period { flex-basis: 100%; }
+  #desk #stats { flex-basis: 100%; }
+  #desk .selectionRow > #selection { white-space: normal; }
+  #desk #time { cursor: auto; }
   #desk #options { position: static; }
   #desk .cases { position: relative; }
   #options > div { top: 100%; left: 0; right: auto; width: min(100%, 360px); }

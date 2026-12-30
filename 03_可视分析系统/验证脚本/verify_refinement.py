@@ -228,7 +228,7 @@ def run(t, url, tag):
 def verify_edges(browser, base):
     """Check malformed share links, saved-state recovery and narrow layouts."""
     checks = []
-    for width in (360, 390):
+    for width in (320, 360, 390):
         page = browser.new_page(viewport={"width": width, "height": 844})
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -240,7 +240,7 @@ def verify_edges(browser, base):
             else:
                 expect(page.locator("#stats")).to_contain_text("2199 条")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), (width, panel, page.evaluate("document.documentElement.scrollWidth"))
-        page.goto(base + "?explore=election&topic=999&focusSide=bad&ui_color=invalid")
+        page.goto(base + "?explore=election&topic=999&focusSide=bad&ui_color=invalid&keep=f&threads=unknown")
         expect(page.locator("#stats")).to_contain_text("2199 条")
         assert "topic" not in dict(parse_qsl(urlsplit(page.url).query))
         page.evaluate("localStorage.setItem('review:states:1', JSON.stringify({invalid:true}))")
@@ -260,12 +260,82 @@ def verify_edges(browser, base):
         expect(page.locator("#stats")).to_contain_text("2199 条")
         page.locator("#archive").click()
         expect(page.locator("#columns article").first).to_contain_text("11-03 · 584 条")
+        page.keyboard.press("Escape")
+        page.click('[data-range="2"]')
+        expect(page.locator('#time [data-day="0"] text')).to_have_css("opacity", "1")
+        expect(page.locator('#time [data-day="0"] text')).to_be_visible()
+        assert page.evaluate("""() => {
+            for (let i = 0; i < 15; i++) {
+                document.querySelector('#next').click();
+                const ticks = [...document.querySelectorAll('#time [data-day] text')]
+                  .filter(el => el.checkVisibility({opacityProperty:true,visibilityProperty:true}));
+                if (ticks.length !== 1 || ticks[0].textContent !== document.querySelector('#period').textContent.slice(0,5)) return false;
+            }
+            return true;
+        }""")
         page.goto(base + "?panel=words&event=toString&metric=constructor")
         expect(page.locator("#linked-summary")).to_contain_text("584 条评论")
         assert not errors, errors
-        checks.append(f"{width}px: six routes, malformed URL, saved-state recovery, legacy snapshot migration and peak date")
+        checks.append(f"{width}px: six routes, malformed URL, saved-state recovery, legacy snapshot migration, peak date and 15 single-day labels")
         page.close()
     return checks
+
+
+def verify_interruptions(browser, base, static):
+    """Check cancellations, URL persistence, loading recovery and animation in progress."""
+    page = browser.new_page(viewport={"width": 1366, "height": 768})
+    errors, requests = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("request", lambda req: requests.append(urlsplit(req.url).path))
+    page.goto(base)
+    expect(page.locator("#stats")).to_contain_text("2199 条")
+    drift = page.evaluate("""async () => {
+        let worst = 0;
+        for (const range of [2, 4, 5]) {
+            document.querySelector('[data-range="' + range + '"]').click();
+            const hi = Number(new URLSearchParams(location.search).get("hi"));
+            for (let i = 0; i < 10; i++) {
+                await new Promise(requestAnimationFrame);
+                const dot = document.querySelectorAll("#trend0 circle")[hi + 7].getBoundingClientRect();
+                const marker = document.querySelector("#cursor").getBoundingClientRect();
+                worst = Math.max(worst, Math.abs(dot.x + dot.width / 2 - marker.x));
+            }
+        }
+        return worst;
+    }""")
+    assert drift < 1, drift
+    page.click('#bars [data-topic="4"]')
+    for selector in ("#map", "#strip"):
+        page.locator(selector).scroll_into_view_if_needed()
+        box = page.locator(selector).bounding_box()
+        page.mouse.move(box["x"] + 2, box["y"] + 4)
+        page.mouse.down()
+        page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, steps=6)
+        page.keyboard.press("Escape")
+        page.mouse.up()
+        expect(page.locator("#selection")).to_contain_text("已选 39 帖")
+        expect(page.locator("#stats")).to_contain_text("2199 条")
+    page.click("#options summary")
+    page.select_option("#weight", "1")
+    page.click("#options summary")
+    page.locator("#words button").first.click()
+    saved = dict(parse_qsl(urlsplit(page.url).query))
+    assert saved.get("pin") and saved["wmode"] == "author"
+    page.click("#deskReset")
+    page.click("#back")
+    assert dict(parse_qsl(urlsplit(page.url).query)) == saved
+    requests.clear()
+    if not static:
+        page.route("**/api/view?*", lambda route: route.fulfill(status=503), times=1)
+    page.goto(base + "?panel=overview")
+    if not static:
+        expect(page.locator("#status")).to_contain_text("加载失败")
+        page.click("#reset")
+    expect(page.locator("#linked-summary")).to_contain_text("584 条评论")
+    assert requests.count("/data.json") == 1, requests
+    assert not errors, errors
+    page.close()
+    return {"maxCursorDriftPx": drift, "dataRequests": 1, "resetRetry": "static" if static else "passed"}
 
 
 def verify_static_filters(browser, static, local):
@@ -316,6 +386,7 @@ if __name__ == "__main__":
             results[tag + "Linking"] = "passed"
             page.close()
             results[tag + "EdgeCases"] = verify_edges(browser, base)
+            results[tag + "Interruptions"] = verify_interruptions(browser, base, tag == "static")
             if tag == "static":
                 results["staticFilterParity"] = verify_static_filters(browser, base, sys.argv[1])
         browser.close()

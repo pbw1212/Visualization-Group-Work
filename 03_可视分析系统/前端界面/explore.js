@@ -158,24 +158,21 @@ function start(root, data) {
       state.lo = -7;
       state.hi = 7;
     }
-    for (const k of ["keep", "exclude"])
-      if (/^[a-f0-9]+$/.test(query.get(k) || ""))
-        state[k] = unpack(query.get(k)).filter(id => posts.get(id)?.event === state.event);
+    for (const k of ["keep", "exclude"]) {
+      const bits = query.get(k) || "";
+      if (bits.length !== Math.ceil(ordered.length / 4) || !/^[a-f0-9]+$/.test(bits)) continue;
+      const ids = unpack(bits).filter(id => posts.get(id)?.event === state.event);
+      if (ids.length) state[k] = ids;
+    }
   }
   state.carry = ReviewLink.carry(query);
   state.focusSide = ["Liberal", "Conservative"].includes(query.get("focusSide"))
     ? query.get("focusSide") : "";
   if (state.carry.inspect && posts.get(state.carry.inspect)?.event !== state.event) delete state.carry.inspect;
-  if (query.has("threads"))
-    state.keep = query
-      .get("threads")
-      .split(",")
-      .filter((id) => posts.get(id)?.event === state.event);
-  if (query.has("removed"))
-    state.exclude = query
-      .get("removed")
-      .split(",")
-      .filter((id) => posts.get(id)?.event === state.event);
+  for (const [param, key] of [["threads", "keep"], ["removed", "exclude"]]) {
+    const ids = (query.get(param) || "").split(",").filter(id => posts.get(id)?.event === state.event);
+    if (ids.length) state[key] = [...new Set(ids)];
+  }
   selected = new Set(
     (query.get("picked") || "")
       .split(",")
@@ -275,9 +272,14 @@ function start(root, data) {
     timer = null;
     $("play").textContent = "▶ 播放";
   }
-  function commit(patch, playing = false) {
+  function historyEntry() {
+    return { ...state, picked: [...selected], pin, settings: Object.fromEntries(
+      [...prefs, "unit", "weight"].map(id => [id, $(id).selectedIndex])
+    ) };
+  }
+  function commit(patch, playing = false, previous = historyEntry()) {
     if (!playing) stop();
-    undo.push({ ...state, picked: [...selected] });
+    undo.push(previous);
     redo = [];
     previewDay = null;
     state = { ...state, ...patch };
@@ -289,9 +291,14 @@ function start(root, data) {
   function restore(a, b) {
     if (a.length) {
       stop();
-      b.push({ ...state, picked: [...selected] });
-      state = a.pop();
-      selected = new Set(state.picked || []);
+      b.push(historyEntry());
+      const { picked, pin: savedPin, settings, ...previous } = a.pop();
+      if (state.event !== previous.event) resetMap();
+      state = previous;
+      selected = new Set(picked);
+      pin = savedPin;
+      for (const [id, index] of Object.entries(settings)) $(id).selectedIndex = index;
+      previewDay = null;
       previewRows = null;
       hover = null;
       render();
@@ -325,10 +332,11 @@ function start(root, data) {
       focusSide: ["", "Liberal", "Conservative"][+e.target.value],
     });
   $("deskReset").onclick = () => {
+    const previous = historyEntry();
     resetMap();
     pin = "";
     all("select").forEach((x) => (x.selectedIndex = 0));
-    commit(initial());
+    commit(initial(), false, previous);
   };
   $("jumpBench").onclick = () =>
     $("bench").scrollIntoView({
@@ -353,7 +361,8 @@ function start(root, data) {
   $("clear").onclick = clear;
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !$("detail").open) {
-      if (brush) strip.onpointercancel();
+      if (brush) return strip.onpointercancel();
+      if (drag) return map.onpointercancel();
       cancelAnimationFrame(frame);
       drag = null;
       clear();
@@ -584,10 +593,10 @@ function start(root, data) {
   function preview(a) {
     previewRows = a;
     hover = a ? unique(a, "id") : null;
-    link();
+    link(false, false);
   }
-  function link(layout = false) {
-    if (!drag && !brush && (!hover || layout)) save();
+  function link(layout = false, persist = true) {
+    if (persist && !drag && !brush && (!hover || layout)) save();
     active =
       hover ||
       (selected.size
@@ -639,8 +648,10 @@ function start(root, data) {
           .map((x) => x[0])
           .join(" / ")} · ${rank(subset, (x) => posts.get(x.id).domain)[0][0]}`
       : "滚轮缩放 · 灰点为窗口外或无评论帖 · 只解读局部邻域";
+    const topicCounts = new Map();
+    for (const x of subset) topicCounts.set(x.t, (topicCounts.get(x.t) || 0) + 1);
     all("[data-topic]").forEach((b) => {
-      const n = count(subset, (x) => x.t == b.dataset.topic);
+      const n = topicCounts.get(+b.dataset.topic) || 0;
       b.classList.toggle("lit", n > 0);
       b.querySelector("em").style.width =
         pct(n, current.length) === "—" ? "0" : pct(n, current.length);
@@ -648,8 +659,6 @@ function start(root, data) {
     all("[data-post]").forEach((b) =>
       b.classList.toggle("lit", active.has(b.dataset.post)),
     );
-    const words = new Set(frequent);
-    const linkedField = field();
     const flows = Array(9).fill(0);
     for (const x of subset) flows[3 * x.v + x.r]++;
     all("[data-flow]").forEach((el) => {
@@ -663,11 +672,7 @@ function start(root, data) {
       }
     });
     all("[data-word]").forEach((b) =>
-      b.classList.toggle(
-        "lit",
-        words.has(b.dataset.word) ||
-          subset.some((x) => x[linkedField].includes(b.dataset.word)),
-      ),
+      b.classList.toggle("lit", countsByWord.has(b.dataset.word)),
     );
     $("emotion").innerHTML = [current, ...(ids.size ? [subset] : [])]
       .map(
@@ -694,16 +699,17 @@ function start(root, data) {
     b.onmouseenter = () => {
       previewRows = null;
       hover = ids;
-      link();
+      link(false, false);
     };
     b.onmouseleave = () => {
       previewRows = null;
       hover = null;
-      link();
+      link(false, false);
     };
     b.onclick = (e) => choose(ids, e.shiftKey);
   }
   function drawBars() {
+    const byTopic = groups(current, x => x.t);
     if (!$("bars").children.length)
       $("bars").innerHTML = Object.entries(topics)
         .map(
@@ -712,7 +718,7 @@ function start(root, data) {
         )
         .join("");
     all("[data-topic]").forEach((b) => {
-      const a = current.filter((x) => x.t == b.dataset.topic);
+      const a = byTopic.get(+b.dataset.topic) || [];
       b.querySelector("strong").textContent = a.length;
       b.querySelectorAll("i").forEach((el, i) => {
         el.style.width =
@@ -772,7 +778,7 @@ function start(root, data) {
         : `　${date(previewDay)} · 自由 ${curves[0][previewDay + 7]} / 保守 ${curves[1][previewDay + 7]} 条`);
     if (!time.firstChild) {
       time.innerHTML =
-        `<g id="ruler"></g><g id="eventMark"><line y1="15" y2="125" stroke="#898780" stroke-dasharray="3 3"/><text y="11" text-anchor="middle">事件日</text></g><line id="cursor" y1="15" y2="125" stroke="${colors[1]}"/><line id="guide" y1="15" y2="125" stroke="#111"/>` +
+        `<g id="ruler"></g><g id="eventMark"><line y1="15" y2="125" stroke="#898780" stroke-dasharray="3 3"/><text y="11" text-anchor="middle">事件日</text></g><g id="cursors" fill="${colors[1]}">${days.map(() => '<rect y="15" height="110" width="1"/>').join("")}</g><line id="guide" y1="15" y2="125" stroke="#111"/>` +
         colors
           .map(
             (c, g) =>
@@ -790,13 +796,8 @@ function start(root, data) {
         '<rect height="26" stroke="#222" fill="#2221"/><rect width="7" height="27" rx="2"/><rect width="7" height="27" rx="2"/>';
     }
     const day = previewDay ?? state.hi;
-    for (const [id, d] of [
-      ["guide", day],
-      ["cursor", state.hi],
-    ]) {
-      $(id).setAttribute("x1", x(d));
-      $(id).setAttribute("x2", x(d));
-    }
+    $("guide").setAttribute("x1", x(day));
+    $("guide").setAttribute("x2", x(day));
     $("guide").style.opacity = previewDay == null ? 0 : 1;
     const grid = (split ? [0, 1] : [0])
       .map((g) => {
@@ -848,7 +849,7 @@ function start(root, data) {
       });
       trend.querySelectorAll("circle").forEach((el, i) => {
         el.setAttribute("cx", x(i - 7));
-        el.setAttribute("cy", y(curves[g][i], g));
+        el.setAttribute("cy", y(curves[g][clamp(i, state.lo + 7, state.hi + 7)], g));
         el.style.opacity = inRange({ d: i - 7 })
           ? subset.length
             ? 0.25
@@ -857,13 +858,21 @@ function start(root, data) {
       });
     });
     const bars = strip.children;
+    // Keep the end marker on its own day's point throughout interrupted transitions.
+    const cursors = $("cursors").children;
+    const stride = Math.ceil(38 * length / plotWidth);
     time.querySelectorAll("[data-day]").forEach((el, i) => {
       const d = i - 7,
         visible = inRange({ d }),
         bar = bars[i];
+      cursors[i].setAttribute("x", x(d));
+      cursors[i].id = d === state.hi ? "cursor" : "";
       el.style.visibility = visible ? "visible" : "hidden";
       el.style.transform = `translateX(${x(d)}px)`;
       el.firstChild.textContent = date(d);
+      // Always show the first and last day, even in a single-day window.
+      el.firstChild.style.display =
+        d === state.hi || ((d - state.lo) % stride === 0 && state.hi - d >= stride) ? "" : "none";
       const rect = el.lastChild;
       rect.setAttribute("x", -plotWidth / length / 2);
       rect.setAttribute("width", plotWidth / length);
@@ -918,13 +927,16 @@ function start(root, data) {
     clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   let brush, frame;
   strip.onpointerdown = (e) => {
+    if (e.button !== 0 || brush || drag) return;
     stop();
     strip.setPointerCapture(e.pointerId);
     const u = strip.clientWidth / 15,
       x = local(e, strip)[0] / u - 7;
     root.classList.add("scrubbing");
     brush = {
-      old: { ...state, picked: [...selected] },
+      old: state,
+      previous: historyEntry(),
+      pointerId: e.pointerId,
       x,
       mode:
         Math.abs(x - state.lo) < 0.23
@@ -951,15 +963,16 @@ function start(root, data) {
       hi += n;
     }
     if (mode === "new") {
-      lo = Math.min(Math.floor(x), d);
-      hi = Math.max(Math.floor(x), d);
+      const start = clamp(Math.floor(x), -7, 7);
+      lo = Math.min(start, d);
+      hi = Math.max(start, d);
     }
     if (state.lo === lo && state.hi === hi) return;
     state = { ...old, lo, hi };
     render();
   }
   strip.onpointermove = (e) => {
-    if (brush) {
+    if (brush?.pointerId === e.pointerId) {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         if (brush) adjust(e);
@@ -967,18 +980,19 @@ function start(root, data) {
     }
   };
   strip.onpointerup = (e) => {
-    if (!brush) return;
+    if (brush?.pointerId !== e.pointerId) return;
     cancelAnimationFrame(frame);
     adjust(e);
     if (state.lo !== brush.old.lo || state.hi !== brush.old.hi) {
-      undo.push(brush.old);
+      undo.push(brush.previous);
       redo = [];
     }
     root.classList.remove("scrubbing");
     brush = null;
     render();
   };
-  strip.onpointercancel = () => {
+  strip.onpointercancel = (e) => {
+    if (e && brush?.pointerId !== e.pointerId) return;
     cancelAnimationFrame(frame);
     if (brush) state = brush.old;
     root.classList.remove("scrubbing");
@@ -1122,6 +1136,7 @@ function start(root, data) {
       b.style.borderLeft =
         $("color").value === "1" ? "5px solid " + palette[b.dataset.topic] : "";
     });
+    hitContext.font = "13px " + getComputedStyle(map).fontFamily;
     for (const p of points
       .filter((p) => p.a.length)
       .sort((a, b) => b.a.length - a.a.length)) {
@@ -1137,7 +1152,6 @@ function start(root, data) {
             : p.title.slice(0, zoom < 3 ? 21 : 38) +
               (zoom >= 3 ? ` · ${date(p.d)} · ${p.a.length}条` : "");
       if (!text) continue;
-      hitContext.font = "13px " + getComputedStyle(map).fontFamily;
       const width = Math.ceil(hitContext.measureText(text).width) + 10,
         x = p.X + 6,
         y = p.Y - 6;
@@ -1177,6 +1191,7 @@ function start(root, data) {
     targetZoom = zoom;
   }
   map.onwheel = (e) => {
+    if (e.ctrlKey || (zoom === 1 && !zoomFrame && e.deltaY >= 0)) return;
     e.preventDefault();
     if (drag) return;
     const [x, y] = local(e, map),
@@ -1210,12 +1225,14 @@ function start(root, data) {
     zoomFrame = requestAnimationFrame(tick);
   };
   map.onpointerdown = (e) => {
+    if (e.button !== 0 || drag || brush) return;
     stopZoom();
     stop();
     map.setPointerCapture(e.pointerId);
     previewRows = null;
     hover = null;
     drag = {
+      pointerId: e.pointerId,
       start: local(e, map),
       path: [local(e, map)],
       old: new Set(selected),
@@ -1266,6 +1283,7 @@ function start(root, data) {
   }
   map.onpointermove = (e) => {
     if (drag) {
+      if (drag.pointerId !== e.pointerId) return;
       if ($("tool").value === "1") drag.path.push(local(e, map));
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
@@ -1276,7 +1294,7 @@ function start(root, data) {
     const p = nearest(local(e, map));
     if ((p && hover?.has(p.id)) || (!p && !hover)) return;
     hover = p ? new Set([p.id]) : null;
-    link();
+    link(false, false);
     if (p) callouts(p);
     if (p)
       $("hint").textContent =
@@ -1286,11 +1304,11 @@ function start(root, data) {
     if (!drag) {
       previewRows = null;
       hover = null;
-      link();
+      link(false, false);
     }
   };
   map.onpointerup = (e) => {
-    if (!drag) return;
+    if (drag?.pointerId !== e.pointerId) return;
     cancelAnimationFrame(frame);
     const [x, y] = local(e, map),
       [a, b] = drag.start;
@@ -1302,11 +1320,14 @@ function start(root, data) {
     drag = null;
     link();
   };
-  map.onpointercancel = () => {
+  map.onpointercancel = (e) => {
+    if (!drag || (e && drag.pointerId !== e.pointerId)) return;
     cancelAnimationFrame(frame);
-    if (drag) selected = drag.old;
+    selected = drag.old;
+    dx = drag.dx;
+    dy = drag.dy;
     drag = null;
-    link();
+    link(true);
   };
 
   const field = () => ($("unit").value === "0" ? "words" : "pairs");
@@ -1339,8 +1360,9 @@ function start(root, data) {
         total: nums[0] + nums[1],
       };
     });
+    const byFrequency = $("sort").value === "1" || den.includes(0);
     list.sort((a, b) =>
-      $("sort").value === "1" || den.includes(0)
+      byFrequency
         ? b.total - a.total
         : Math.abs(b.diff) - Math.abs(a.diff),
     );
@@ -1384,7 +1406,7 @@ function start(root, data) {
           );
       }
       b.dataset.seen = "1";
-      b.title = "点击锁定包含此词的帖子 · 双击查看语境";
+      b.title += "\n点击锁定包含此词的帖子 · 双击查看语境";
       b.onclick = (e) =>
         choose(
           unique(
@@ -1398,7 +1420,8 @@ function start(root, data) {
         e.stopPropagation();
         pin = pin === word ? "" : word;
         drawWords();
-        link();
+        save();
+        link(false, false);
       };
       b.onmouseenter = () => {
         const k = field();
@@ -2681,7 +2704,9 @@ function start(root, data) {
   root.getBoundingClientRect();
   root.classList.remove("scrubbing");
   if (startFlow) $("flow").scrollIntoView({ block: "center" });
+  let resizeFrame;
   window.addEventListener("resize", () => {
-    link(true);
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(() => link(true, false));
   });
 }

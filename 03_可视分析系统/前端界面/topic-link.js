@@ -23,8 +23,7 @@ function createTopicLink({
     previousPanel,
     previousPositions = new Map();
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  fetch("./data.json")
-    .then((r) => r.json())
+  (window.STATIC_API ? window.STATIC_API.loadRaw() : fetch("./data.json").then(r => r.json()))
     .then((raw) => {
       rows = ReviewLink.samples(raw);
       if (stateOf()) refresh();
@@ -264,7 +263,7 @@ function createTopicLink({
     "click",
     (e) => {
       const el = e.target.closest(selector);
-      if (!el || !e.shiftKey || !stateOf()) return;
+      if (!el || !e.shiftKey || !stateOf() || !rows.length) return;
       e.preventDefault();
       e.stopPropagation();
       const set = new Set(selection() || []),
@@ -351,12 +350,14 @@ function createTopicLink({
         JSON.stringify(el.dataset) +
         ":" +
         el.closest(".phase-side,.domain-col")?.querySelector("h3")?.textContent;
+      if (el instanceof SVGElement) continue;
       const rect = el.getBoundingClientRect(),
         old = previousPositions.get(key);
-      next.set(key, rect);
+      // Viewport coordinates include page scrolling, which isn't a change in rank.
+      const top = rect.top + window.scrollY;
+      next.set(key, { top, width: rect.width });
       if (!old || reduced.matches || rect.width === 0) continue;
-      if (el instanceof SVGElement) continue;
-      const delta = old.top - rect.top;
+      const delta = old.top - top;
       if (Math.abs(delta) > 1 && Math.abs(delta) < 400)
         el.animate(
           [{ transform: `translateY(${delta}px)` }, { transform: "none" }],
